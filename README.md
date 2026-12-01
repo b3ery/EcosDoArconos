@@ -65,7 +65,7 @@
     <td align="center" width="20%">
       <a href="https://github.com/b3ery">
         <img src="https://i.imgur.com/B7MrE2M.png" width="90px;" alt="Mylena"/><br>
-        <sub><b>Mylena Soares</b></sub>
+        <sub><b>Mylena Rocha</b></sub>
       </a><br>
       <sub>RA: 824144075</sub>
     </td>

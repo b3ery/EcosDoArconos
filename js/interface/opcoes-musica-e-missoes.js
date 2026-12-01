@@ -1619,7 +1619,7 @@ const TEAM = [
   ["Lucas Marzocca", "823116813", "lucas"],
   ["Marcos V. Santos", "82327399", "marcos"],
   ["Matheus H. F.", "823141914", "matheus"],
-  ["Mylena Soares", "824144075", "mylena"],
+  ["Mylena Rocha", "824144075", "mylena"],
 ];
 
 let creditsReturnMode = "title";
