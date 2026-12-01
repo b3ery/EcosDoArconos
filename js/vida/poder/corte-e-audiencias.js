@@ -122,7 +122,7 @@
     player.dir = "down";
     playSound(392, 0.3, "triangle", 0.04);
     hud(true);
-    toast("Você senta no trono. Os guardas abrem as portas: a audiência começou!", 3200);
+    toast("Você senta no trono. Os guardas abrem as portas: a audiência começou! (ande para levantar)", 3600);
     setTimeout(nextPetition, 1500);
   }
   function stand(msg) {
@@ -188,6 +188,10 @@
     const C = game.court;
     if (!C) return;
     if (!room()) return ((game.court = null), hud(false));
+    C.t = (C.t || 0) + dt;
+    // andar (teclado ou joystick) levanta do trono a qualquer momento
+    const anda = ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].some((k) => pressedKeys[k]) || game.touch || game.touchVec;
+    if (anda && C.t > 0.8 && game.mode === "world" && !game.dialog) return ((C.cur = null), stand("Você se levanta do trono e a audiência termina."));
     game.moveCd = Math.max(game.moveCd || 0, 0.2);
     const G = room();
     player.x = player.rx = G.kx;

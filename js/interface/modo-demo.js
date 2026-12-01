@@ -229,44 +229,36 @@ function simTarget() {
   const near = (list) => {
     let best = null,
       bd = 1e9;
-    for (const [x, y] of list) {
+    // posição de agora (os moradores andam pela vila), não a de onde nasceram
+    for (const n of list) {
+      const [x, y] = typeof npcPos === "function" ? npcPos(n[2]) : n;
       const d = Math.abs(x - player.x) + Math.abs(y - player.y);
-      if (d > 1 && d < bd) ((bd = d), (best = { x, y: y + 1 }));
+      if (d < bd) ((bd = d), (best = { x: Math.round(x), y: Math.round(y) }));
     }
     return best;
   };
   const npcs = Z.npcList || [];
   const isShop = (n) => window.FRIENDS && FRIENDS[n[2]] && FRIENDS[n[2]].shop;
-  // um alvo para cada objetivo que falta; a seta vai para o mais perto
-  const alvos = [];
+  // um alvo para cada objetivo; a seta segue a MESMA ordem do texto da barra
+  // ("Agora: ..."), senão ela apontava para uma coisa e o texto pedia outra
+  const alvo = {};
   if (!D.job && !player.job) {
     if (!simBoard)
       for (let y = 0; y < Z.h && !simBoard; y++) {
         const x = Z.map[y].indexOf("J");
         if (x >= 0) simBoard = { x, y: y + 1 };
       }
-    if (simBoard) alvos.push(simBoard);
+    alvo.job = simBoard;
   }
-  if (!D.talk) {
-    const t = near(npcs.filter((n) => !isShop(n)));
-    if (t) alvos.push(t);
-  }
-  if (!D.buy) {
-    const t = near(npcs.filter(isShop));
-    if (t) alvos.push(t);
-  }
+  if (!D.talk) alvo.talk = near(npcs.filter((n) => !isShop(n)));
+  if (!D.buy) alvo.buy = near(npcs.filter(isShop));
   if (!D.gov) {
     const c = (Z.town.bld || []).find((b) => /^(castle|palacio|fortaleza)$/.test(b.style));
-    if (c && c.door) alvos.push({ x: c.door[0], y: c.y + c.h });
+    if (c && c.door) alvo.gov = { x: c.door[0], y: c.y + c.h };
   }
-  // "Comer" é na barra de baixo: não tem lugar para apontar
-  let best = null,
-    bd = 1e9;
-  for (const a of alvos) {
-    const d = Math.abs(a.x - player.x) + Math.abs(a.y - player.y);
-    if (d < bd) ((bd = d), (best = a));
-  }
-  return best;
+  // "Comer" é na barra de baixo: não tem lugar para apontar, pula para o próximo
+  for (const [k] of SIM_GOALS) if (!D[k] && alvo[k]) return alvo[k];
+  return null;
 }
 if (DEMO && typeof trappedTarget === "function") {
   // na demo do Simulador a seta da demo vem primeiro (antes ela ficava presa no trabalho)
