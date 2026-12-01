@@ -68,7 +68,7 @@ function devCommand(txt) {
 // (a escuta do teclado para os comandos fica em js/nucleo/comandos-de-teste.js, que carrega primeiro)
 
 const JOGO_COMPLETO = "https://b3ery.itch.io/ecos-do-arcano";
-function demoEndScreen() {
+function demoEndScreen(simTxt) {
   if (player.demoEnded) return;
   player.demoEnded = true;
   player.tutDone = true; // o cartão de ajuda não cobre a tela final
@@ -95,7 +95,7 @@ function demoEndScreen() {
         <h1>Ecos do Arcano</h1>
         <div class="runas">${ORDER.map((r) => `<span>${runeSVG(r, 40)}</span>`).join("")}</div>
         ${mago}
-        <div class="feito">Você libertou o Ent e recuperou a primeira runa. A aventura continua com mais cinco Guardiões, o Porto, o Pântano, Pedravale, a Torre do Silêncio e o Simulador de Vida.</div>
+        <div class="feito">${simTxt || "Você libertou o Ent e recuperou a primeira runa. A aventura continua com mais cinco Guardiões, o Porto, o Pântano, Pedravale, a Torre do Silêncio e o Simulador de Vida."}</div>
       </div>
       <div class="lado">
         <div class="pergunta">Se interessou? Continue jogando!</div>
@@ -151,13 +151,19 @@ function demoQuiet() {
 /* ===================== DEMO DO SIMULADOR (5 minutos) ===================== */
 const SIM_DEMO_S = 5 * 60;
 const simZoneOk = (z) => !z || /^(vila|casa|interior|alareal|calabouco|taverna-cima|banheiro|escola)$/.test(z);
+// [chave, nome curto, dica]. Em qualquer ordem; a seta aponta a próxima que falta.
 const SIM_GOALS = [
-  ["job", "Trabalhar", "Faça um trabalho: Menu → Trabalhos (ou o Quadro de Trabalhos da praça)."],
-  ["talk", "Conversar", "Clique num morador e escolha uma ação no menu em pizza."],
-  ["gov", "Governar", "Aperte K (ou Menu → Reinos) e cuide do reino: orçamento, impostos e decretos."],
+  ["job", "Trabalhar", "Pegue um trabalho no Quadro de Trabalhos da praça (a seta mostra onde)."],
+  ["talk", "Conversar", "Chegue perto de um morador, aperte E e escolha uma ação no menu em pizza."],
+  ["buy", "Comprar", "Fale com um vendedor do mercado e compre alguma coisa."],
+  ["eat", "Comer", "Coma ou beba algo: teclas 1 a 9 na barra de baixo (ou I, inventário)."],
+  ["gov", "Governar", "Você é a realeza nesta demo: aperte K e mude impostos, decretos ou o regime."],
 ];
 function simStart() {
-  player.demoSim = { t: 0, job: false, talk: false, gov: false, over: false };
+  player.demoSim = { t: 0, job: false, talk: false, buy: false, eat: false, gov: false, over: false };
+  player.tutAsked = true; // sem a pergunta "Primeira vez aqui?" no meio da demo
+  // algo para comer e beber já na barra de baixo
+  if (typeof addItem === "function") for (const [it, n] of [["pao", 2], ["agua", 2]]) if (ITEMS[it] && itemCount(it) < n) addItem(it, n - itemCount(it));
   // para mostrar o governo, quem joga a demo usa a coroa de Aurélia
   if (typeof throne === "function") throne().aurelia = true;
   if (typeof syncRulers === "function") syncRulers();
@@ -172,7 +178,7 @@ function simStart() {
     if (game.mode === "world" && !game.dialog)
       say([
         ["Demo", "Bem-vindo à demo do Simulador de Vida! Você tem 5 minutos em Cinzaluz, e a coroa de Aurélia está com você."],
-        ["Demo", "Experimente três coisas: um trabalho de verdade, conversar com um morador e governar o reino. A lista fica no alto da tela."],
+        ["Demo", "Experimente cinco coisas, na ordem que quiser: trabalhar, conversar, comprar, comer e governar o reino. A lista fica no alto da tela e a seta dourada mostra a próxima."],
       ]);
   }, 1400);
 }
@@ -206,7 +212,7 @@ function simTick(dt) {
   const nxt = SIM_GOALS.find(([k]) => !D[k]);
   el.innerHTML =
     `<span style="font-size:22px;color:${late ? "#ff6b5a" : "#f2c14e"};${late && Math.floor(D.t * 2) % 2 ? "opacity:.55" : ""}">⏳ ${mm}:${ss}</span>` +
-    SIM_GOALS.map(([k, n]) => `<span style="opacity:${D[k] ? 0.55 : 1}${nxt && nxt[0] === k ? ";color:#ffe08a;text-decoration:underline" : ""}">${D[k] ? "✓" : "○"} ${n}</span>`).join("") +
+    SIM_GOALS.map(([k, n]) => `<span style="opacity:${D[k] ? 0.55 : 1}${D[k] ? ";color:#7bd88f" : ""}">${D[k] ? "✓" : "○"} ${n}</span>`).join("") +
     (nxt ? `<span style="color:#cfc3e6;font-size:12px">siga a seta dourada</span>` : "");
   // a cada minuto, lembra o que falta
   const next = SIM_GOALS.find(([k]) => !D[k]);
@@ -218,36 +224,56 @@ function simTick(dt) {
 let simBoard = null;
 function simTarget() {
   const D = player && player.demoSim;
-  if (!D || D.over || !lifeMode() || player.zone !== "vila" || player.job) return null;
-  const next = SIM_GOALS.find(([k]) => !D[k]);
-  if (!next) return null;
+  if (!D || D.over || !lifeMode() || player.zone !== "vila") return null;
   const Z = ZONES.vila;
-  if (next[0] === "job") {
+  const near = (list) => {
+    let best = null,
+      bd = 1e9;
+    for (const [x, y] of list) {
+      const d = Math.abs(x - player.x) + Math.abs(y - player.y);
+      if (d > 1 && d < bd) ((bd = d), (best = { x, y: y + 1 }));
+    }
+    return best;
+  };
+  const npcs = Z.npcList || [];
+  const isShop = (n) => window.FRIENDS && FRIENDS[n[2]] && FRIENDS[n[2]].shop;
+  // um alvo para cada objetivo que falta; a seta vai para o mais perto
+  const alvos = [];
+  if (!D.job && !player.job) {
     if (!simBoard)
       for (let y = 0; y < Z.h && !simBoard; y++) {
         const x = Z.map[y].indexOf("J");
         if (x >= 0) simBoard = { x, y: y + 1 };
       }
-    return simBoard;
+    if (simBoard) alvos.push(simBoard);
   }
-  if (next[0] === "talk") {
-    // o morador parado mais perto
-    let best = null,
-      bd = 1e9;
-    for (const [x, y] of Z.npcList || []) {
-      const d = Math.abs(x - player.x) + Math.abs(y - player.y);
-      if (d > 1 && d < bd) ((bd = d), (best = { x, y: y + 1 }));
-    }
-    return best;
+  if (!D.talk) {
+    const t = near(npcs.filter((n) => !isShop(n)));
+    if (t) alvos.push(t);
   }
-  // governo: a porta do castelo (o trono fica lá dentro; a tecla K também abre)
-  const c = (Z.town.bld || []).find((b) => /^(castle|palacio|fortaleza)$/.test(b.style));
-  return c && c.door ? { x: c.door[0], y: c.y + c.h } : null;
+  if (!D.buy) {
+    const t = near(npcs.filter(isShop));
+    if (t) alvos.push(t);
+  }
+  if (!D.gov) {
+    const c = (Z.town.bld || []).find((b) => /^(castle|palacio|fortaleza)$/.test(b.style));
+    if (c && c.door) alvos.push({ x: c.door[0], y: c.y + c.h });
+  }
+  // "Comer" é na barra de baixo: não tem lugar para apontar
+  let best = null,
+    bd = 1e9;
+  for (const a of alvos) {
+    const d = Math.abs(a.x - player.x) + Math.abs(a.y - player.y);
+    if (d < bd) ((bd = d), (best = a));
+  }
+  return best;
 }
 if (DEMO && typeof trappedTarget === "function") {
+  // na demo do Simulador a seta da demo vem primeiro (antes ela ficava presa no trabalho)
   const ttBase = trappedTarget;
   trappedTarget = function () {
-    return ttBase.apply(this, arguments) || simTarget();
+    if (player && player.demoSim && lifeMode() && !player.demoSim.over) return simTarget() || ttBase.apply(this, arguments);
+    return ttBase.apply(this, arguments);
   };
 }
 function simMark(k) {
@@ -256,7 +282,8 @@ function simMark(k) {
   D[k] = true;
   const g = SIM_GOALS.find((q) => q[0] === k);
   const next = SIM_GOALS.find(([q]) => !D[q]);
-  setTimeout(() => toast(`✓ ${g[1]}!${next ? " Agora: " + next[2] : " Você viu as três coisas principais. Fique à vontade para explorar até o fim do tempo."}`, 4200), 300);
+  if (typeof playSound === "function") [659, 880].forEach((f, i) => setTimeout(() => playSound(f, 0.15, "triangle", 0.05), i * 110));
+  setTimeout(() => toast(`✓ ${g[1]}!${next ? " Agora: " + next[2] : " Você testou tudo! Explore à vontade até o fim do tempo."}`, 4600), 300);
 }
 function simEnd() {
   const D = player.demoSim;
@@ -266,23 +293,45 @@ function simEnd() {
   if (typeof endJob === "function" && player.job) endJob();
   saveGame();
   const feitos = SIM_GOALS.filter(([k]) => D[k]).map((q) => q[1].toLowerCase());
-  choice(
-    "Fim da demo do Simulador",
-    `Os 5 minutos acabaram${feitos.length ? ` (você experimentou: ${feitos.join(", ")})` : ""}. No jogo completo tem família, casamento, casas, carreiras, eleições, guerra, 50 reinos e 10 países além-mar. Obrigado por jogar!`,
-    [
-      { t: "Recomeçar a demo", icon: "scroll", fn: demoRestart },
-      { t: "Voltar à tela de título", icon: "flag", fn: () => location.reload() },
-    ],
+  demoEndScreen(
+    `Os 5 minutos do Simulador de Vida acabaram${feitos.length ? `. Você testou: ${feitos.join(", ")}` : ""}. No jogo completo tem família, casamento, casas, 20 carreiras, eleições, guerra, 50 reinos e 10 países além-mar.`,
   );
 }
 if (DEMO) {
   // o que a demo do simulador acompanha
   const mark = (k) => player && player.demoSim && lifeMode() && simMark(k);
+  // pegar um trabalho já conta (antes só contava ao ganhar dinheiro no meio do turno)
+  if (typeof startJob === "function") {
+    const jBase = startJob;
+    startJob = function () {
+      const r = jBase.apply(this, arguments);
+      if (player && player.demoSim && lifeMode()) {
+        mark("job");
+        setTimeout(() => toast("Dica: o turno pode ser encerrado a qualquer hora pelo Quadro de Trabalhos (Encerrar o turno agora).", 4200), 4800);
+      }
+      return r;
+    };
+  }
   if (typeof earn === "function") {
     const eBase = earn;
     earn = function () {
       mark("job");
       return eBase.apply(this, arguments);
+    };
+  }
+  if (typeof useItemEffect === "function") {
+    const uBase = useItemEffect;
+    useItemEffect = function (id) {
+      const r = uBase.apply(this, arguments);
+      if (ITEMS[id] && ["food", "cons"].includes(ITEMS[id].tipo)) mark("eat");
+      return r;
+    };
+  }
+  if (typeof openShop === "function") {
+    const oBase = openShop;
+    openShop = function () {
+      mark("buy");
+      return oBase.apply(this, arguments);
     };
   }
   if (typeof socialMenu === "function") {
