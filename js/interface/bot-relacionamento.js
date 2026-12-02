@@ -60,7 +60,19 @@ function relBotStop() {
 function relBotInter(key) {
   const B = game.relBot;
   game.pieAnchor = B ? { x: B.x, y: B.y } : null;
+  // depois do beijo, volta para ESTE menu (com "Ter um filho"), não para o menu em pizza geral
+  game.relBotBack = true;
   if (typeof doInteraction === "function" && INTER_BY_KEY[key]) doInteraction(BOT_ID, key);
+}
+{
+  const oipBase = openInterPanel;
+  openInterPanel = function (id) {
+    if (id === BOT_ID && game.relBotBack) {
+      game.relBotBack = false;
+      return relBotMenu();
+    }
+    return oipBase.apply(this, arguments);
+  };
 }
 /** Ter um filho agora: usa a conversa de verdade do casal, sem esperar 1 dia desde o último bebê. */
 function relBotBaby() {
@@ -80,6 +92,10 @@ function relBotBaby() {
 }
 /** Menu do bot: no máximo 7 opções (com mais, o jogo agrupa em categorias e esconde as de teste). */
 function relBotMenu() {
+  // fecha o menu em pizza de interações que estiver aberto (senão ele fica desenhado por cima)
+  if (typeof hidePie === "function") hidePie();
+  if (typeof closeInterPanel === "function" && game.ipId) closeInterPanel();
+  game.ipId = null;
   const B = game.relBot;
   game.pieAnchor = B ? { x: B.x, y: B.y } : null;
   // o teste é de UM filho: depois que ele nasce, a opção some
@@ -89,7 +105,7 @@ function relBotMenu() {
   choice("Bot Cupido (teste)", `Casado com você desde o dia ${player.married}. Amizade ${friendship(BOT_ID)}/100 · Filhos: ${n ? player.kids.map((k) => `${k.name} (${kidStage(k).n})`).join(", ") : "nenhum ainda"}.`, [
     { t: "Beijo no rosto", icon: "blush", fn: () => relBotInter("beijoR") },
     { t: "Beijo apaixonado", icon: "heart", fn: () => relBotInter("beijo") },
-    { t: "Todas as interações (menu em pizza)", icon: "chat", fn: () => ((game.pieAnchor = B ? { x: B.x, y: B.y } : null), openInterPanel(BOT_ID)) },
+    { t: "Todas as interações (menu em pizza)", icon: "chat", fn: () => ((game.relBotBack = false), (game.pieAnchor = B ? { x: B.x, y: B.y } : null), openInterPanel(BOT_ID)) },
     ...(filho ? [] : [{ t: "Ter um filho agora", icon: "gift", fn: relBotBaby }]),
     { t: "Desligar o bot", icon: "door", fn: relBotStop },
     { t: "Fechar", fn: null },
