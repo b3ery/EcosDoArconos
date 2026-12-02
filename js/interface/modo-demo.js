@@ -481,18 +481,28 @@ if (DEMO) {
       const el = byId("careers");
       if (!(el && player && player.demoSim && lifeMode() && !player.demoSim.over)) return r;
       const grid = el.querySelector(".cr-grid");
-      const FACEIS = ["pescador", "fazendeiro", "lenhador"];
+      const FACEIS = ["lenhador", "fazendeiro", "pescador"];
+      // na demo só três trabalhos: os mais rápidos de testar (os outros e os botões extras somem)
+      if (grid)
+        grid.querySelectorAll(".cr-card").forEach((card) => {
+          const b = card.querySelector("[data-job]");
+          if (!b || !FACEIS.includes(b.dataset.job)) card.remove();
+        });
+      el.querySelectorAll(".cr-x").forEach((x) => x.remove());
       for (const id of FACEIS) {
         const card = grid && el.querySelector(`[data-job="${id}"]`) && el.querySelector(`[data-job="${id}"]`).closest(".cr-card");
         if (!card) continue;
+        const DESC = { lenhador: "Derrube uma árvore no minijogo do machado.", fazendeiro: "Colha o trigo da plantação no minijogo.", pescador: "Pesque um peixe no rio: espere morder e puxe a linha." };
+        const d = card.querySelector("p");
+        if (d) d.textContent = DESC[id];
         card.style.outline = "3px solid #f2c14e";
         card.style.outlineOffset = "-3px";
-        grid.prepend(card);
+        grid.append(card);
       }
       if (grid) {
         const tip = document.createElement("div");
         tip.style.cssText = "margin:4px 0 10px;padding:8px 12px;border:2px solid #f2c14e;border-radius:10px;background:rgba(242,193,78,.14);color:#f2e8d0;font:14px/1.35 'Pixelify Sans',sans-serif";
-        tip.innerHTML = `<b style="color:#f2c14e">Demo:</b> para testar rápido, escolha <b>Lenhador</b>, <b>Fazendeiro</b> ou <b>Pescador</b> (marcados). Depois de clicar em Trabalhar, um painel do lado esquerdo mostra cada passo e as teclas.`;
+        tip.innerHTML = `<b style="color:#f2c14e">Demo:</b> escolha um dos três trabalhos. Depois de clicar em Trabalhar, um painel do lado esquerdo mostra cada passo e as teclas. No jogo completo são mais de 20 carreiras.`;
         grid.before(tip);
       }
       return r;
