@@ -660,6 +660,37 @@ if (DEMO) {
       return pBase.apply(this, arguments);
     };
   }
+  // Sem a escolha "Onde você vai morar?" no começo: a demo já dá a primeira casa (no centro de Cinzaluz)
+  if (typeof chooseHome === "function") {
+    const chBase = chooseHome;
+    chooseHome = function () {
+      if (!lifeMode()) return chBase.apply(this, arguments);
+      const chOrig = choice;
+      let opcoes = null;
+      choice = (t, x, o) => (opcoes = o);
+      try {
+        chBase.apply(this, arguments);
+      } finally {
+        choice = chOrig;
+      }
+      const casa = (opcoes || []).find((o) => o && typeof o.fn === "function");
+      if (casa) casa.fn();
+    };
+  }
+  // Casas à venda: na demo a porta só avisa (comprar casa fica para o jogo completo)
+  if (typeof lifeHouseDoor === "function") {
+    const ldBase = lifeHouseDoor;
+    lifeHouseDoor = function (b) {
+      if (lifeMode() && typeof houseAt === "function") {
+        const h = houseAt(player.zone, b.door[0], b.y + b.h - 1);
+        if (h && h.key !== STARTER_HOUSE && !(player.houses || []).includes(h.key)) {
+          toast("Na demo as casas não estão à venda. Comprar, alugar e se mudar ficam para o jogo completo.", 3200);
+          return true;
+        }
+      }
+      return ldBase.apply(this, arguments);
+    };
+  }
   // (Governar conta quando o imposto muda: veja simTick)
   // Na demo, o menu de monarca mostra só 3 opções para testar (como os 3 trabalhos)
   if (typeof choice === "function") {
