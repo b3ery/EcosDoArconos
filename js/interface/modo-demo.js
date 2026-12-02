@@ -157,11 +157,11 @@ const simZoneOk = (z) => !z || /^(vila|casa|interior|alareal|calabouco|taverna-c
 const SIM_GOALS = [
   ["job", "Trabalhar", "Pegue um trabalho no Quadro de Trabalhos da praça (a seta mostra onde)."],
   ["talk", "Conversar", "Chegue perto de um morador, aperte E e escolha uma ação no menu em pizza."],
-  ["buy", "Comprar", "Fale com um vendedor do mercado e compre alguma coisa."],
+  ["buy", "Comprar", "Siga a seta até uma loja, entre e fale com quem está no balcão para comprar alguma coisa."],
   ["eat", "Comer", "Coma ou beba algo: teclas 1 a 9 na barra de baixo (ou I, inventário)."],
   ["love", "Amor", "O Bot Cupido (o personagem com o coração em cima) está do seu lado: aperte E nele, dê um beijo e tenham um filho."],
   ["death", "Morte", "Aperte B (Livro das Mortes) e escolha um jeito de morrer para ver a cena. Na demo você volta à vida logo depois."],
-  ["gov", "Governar", "Você é a realeza nesta demo: aperte K, escolha Governar o reino e mude o imposto do reino."],
+  ["gov", "Governar", "Você é a realeza nesta demo: vá até a sala do trono do castelo (siga a seta), aperte E no trono e use um dos três decretos."],
 ];
 function simStart() {
   player.demoSim = { t: 0, job: false, talk: false, buy: false, eat: false, love: false, death: false, gov: false, over: false };
@@ -333,14 +333,15 @@ function simGovSteps() {
   if (!nxt || nxt[0] !== "gov") return null;
   const ops = (game.mode === "choice" && game.choice) || [];
   const tem = (re) => ops.some((o) => re.test(o.t || ""));
-  const cur = tem(/^(Baixo|Normal|Alto|Muito|Isento|Zero)/i) || tem(/\(\d+%\)/) ? 2 : tem(/^Imposto do reino/) ? 2 : tem(/^Governar o reino/) ? 1 : 0;
+  const naSala = player.zone === "interior" && game.inter && game.inter.throne;
+  const cur = tem(/^(Baixo|Normal|Alto|Muito|Isento|Zero)/i) || tem(/\(\d+%\)/) || tem(/^Imposto do reino/) ? 2 : naSala ? 1 : 0;
   return {
     n: "Governar",
     icon: "crown",
     title: "Como governar o reino",
     steps: [
-      "Aperte <kbd>K</kbd> para abrir os Reinos: quem governa cada um e se há guerra ou paz.",
-      "Escolha <b>Governar o reino</b>: na demo são três decretos.",
+      "Siga a seta dourada até o <b>castelo</b> e entre na <b>sala do trono</b>.",
+      "Vá até o <b>trono</b> e aperte <kbd>E</kbd> (ou aperte <kbd>K</kbd> e escolha <b>Governar o reino</b>).",
       "Use <b>uma</b> das três opções: mudar o <b>imposto</b>, dar uma <b>festa real</b> ou um <b>banquete</b>. Qualquer uma já conta.",
     ],
     cur,
@@ -408,7 +409,13 @@ function simJobGuide(on) {
 let simBoard = null;
 function simTarget() {
   const D = player && player.demoSim;
-  if (!D || D.over || !lifeMode() || player.zone !== "vila") return null;
+  if (!D || D.over || !lifeMode()) return null;
+  // dentro do castelo, na vez de governar: a seta vai até o trono
+  const nxtG = SIM_GOALS.find(([k]) => !D[k]);
+  if (player.zone === "interior" && game.inter && game.inter.throne && nxtG && nxtG[0] === "gov") return { x: game.inter.kx, y: game.inter.ky };
+  // dentro de uma loja, na vez de comprar: a seta vai até o vendedor no balcão
+  if (player.zone === "interior" && game.inter && game.inter.b && game.inter.b.shop && game.inter.kx != null && nxtG && nxtG[0] === "buy") return { x: game.inter.kx, y: game.inter.ky };
+  if (player.zone !== "vila") return null;
   const Z = ZONES.vila;
   const near = (list) => {
     let best = null,
@@ -435,7 +442,18 @@ function simTarget() {
     alvo.job = simBoard;
   }
   if (!D.talk) alvo.talk = near(npcs.filter((n) => !isShop(n)));
-  if (!D.buy) alvo.buy = near(npcs.filter(isShop));
+  // comprar: a porta da loja mais perto (as lojas da vila abrem pela porta), não o vendedor
+  if (!D.buy) {
+    let bd = 1e9;
+    for (const b of Z.town.bld || []) {
+      if (!b.shop || b.style === "taverna" || !b.door) continue;
+      const x = b.door[0],
+        y = b.y + b.h;
+      const d = Math.abs(x - player.x) + Math.abs(y - player.y);
+      if (d < bd) ((bd = d), (alvo.buy = { x, y: y - 1 }));
+    }
+    if (!alvo.buy) alvo.buy = near(npcs.filter(isShop));
+  }
   if (!D.love && game.relBot && game.relBot.zone === player.zone) alvo.love = { x: game.relBot.x, y: game.relBot.y };
   if (!D.gov) {
     const c = (Z.town.bld || []).find((b) => /^(castle|palacio|fortaleza)$/.test(b.style));
@@ -691,11 +709,29 @@ if (DEMO) {
       return ldBase.apply(this, arguments);
     };
   }
+  // o trono abre o menu de governar (com as três opções)
+  {
+    const naDemoTrono = (x, y) =>
+      player && player.demoSim && lifeMode() && player.zone === "interior" && game.inter && game.inter.throne && game.inter.who && game.inter.who.kind === "me" && ((x === game.inter.kx && y === game.inter.ky) || tileAt("interior", x, y) === "Q");
+    const ttBase2 = targetAt;
+    targetAt = function (x, y) {
+      if (naDemoTrono(x, y)) return "Governar o reino (trono)";
+      return ttBase2.apply(this, arguments);
+    };
+    const iaBase2 = interactAt;
+    interactAt = function (x, y) {
+      if (naDemoTrono(x, y)) return royalMenu();
+      return iaBase2.apply(this, arguments);
+    };
+  }
   // (Governar conta quando o imposto muda: veja simTick)
   // Na demo, o menu de monarca mostra só 3 opções para testar (como os 3 trabalhos)
   if (typeof choice === "function") {
     const chBase = choice;
     choice = function (title, text, opts) {
+      // menu dos Reinos (K): sem "Política e governo", fica só "Governar o reino"
+      if (player && player.demoSim && lifeMode() && Array.isArray(opts) && opts.some((o) => /^Política e governo/.test(o.t || "")))
+        return chBase.call(this, title, text, opts.filter((o) => !/^Política e governo/.test(o.t || "")));
       if (player && player.demoSim && lifeMode() && Array.isArray(opts) && opts.some((o) => /^Imposto do reino/.test(o.t || "")) && opts.some((o) => /festa real/i.test(o.t || ""))) {
         const TRES = [/^Imposto do reino/, /^Dar uma festa real/, /^Banquete para o povo/];
         // festa e banquete também contam como "Governar" (o imposto conta quando muda)

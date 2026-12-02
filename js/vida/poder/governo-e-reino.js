@@ -411,7 +411,8 @@
   // menu dos Reinos ganha a Política
   const chBase = choice;
   choice = function (title, text, opts) {
-    if (title === "Reinos" && lifeMode() && Array.isArray(opts) && !opts.some((o) => o.t === "Política e governo")) opts = [{ t: "Política e governo", icon: "crown", fn: politicsMenu }, ...opts];
+    // (na demo do Simulador o menu dos Reinos fica só com "Governar o reino")
+    if (title === "Reinos" && lifeMode() && !(player && player.demoSim) && Array.isArray(opts) && !opts.some((o) => o.t === "Política e governo")) opts = [{ t: "Política e governo", icon: "crown", fn: politicsMenu }, ...opts];
     return chBase.call(this, title, text, opts);
   };
   window.politicsMenu = politicsMenu;
