@@ -195,7 +195,11 @@
     const who = k.isParent ? "de volta" : `${player.age} anos`;
     say([["", `Agora você controla ${player.name} (${who}). ${me.name} continua em casa, cuidando da vida.`], ["", "Para trocar de novo: tecla N ou Menu de Ações › Família."]]);
   }
-  window.familyMenu = function () {
+  // E no cônjuge ou num filho dentro de casa abre o menu DELE (conversar, ter um
+  // filho, brincar...). Sem argumento (tecla N, Menu de Ações) abre "quem controlar".
+  const fmPessoa = familyMenu;
+  window.familyMenu = function (f) {
+    if (f && f.kind) return fmPessoa.apply(this, arguments);
     if (!life()) return toast("A família só existe no Simulador de Vida.", 2200);
     const opts = [];
     for (const k of player.kids || []) {
