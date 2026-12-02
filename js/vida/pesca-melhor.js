@@ -88,6 +88,13 @@
     }
     return fa.apply(this, arguments);
   };
+  // Durante a briga o game.fish já é null: sem isto o E (e o botão A) abria de
+  // novo o menu "Água" (e até bebia a água do rio) em vez de puxar a linha.
+  const itBase = interact;
+  interact = function () {
+    if (game.reel) return fishAction();
+    return itBase.apply(this, arguments);
+  };
   function land(sp, f) {
     const [nome, item, a, b] = sp;
     if (ITEMS[item]) addItem(item);

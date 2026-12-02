@@ -607,7 +607,7 @@ function jobTarget() {
   const p = PROFESSIONS[j.id];
   if (p && (p.tile || j.id === "pescador")) {
     if (j.cargo >= (p.carry || 1) || (j.cargo > 0 && j.id === "pescador")) return jobDrop();
-    if (!p.tile) return null;
+    if (!p.tile) return j.id === "pescador" ? fishSpot() : null;
     let best = null,
       bd = 1e9;
     const z = ZONES[player.zone];
@@ -630,6 +630,24 @@ function jobTarget() {
     return pt ? { x: pt[0], y: pt[1] } : null;
   }
   return null;
+}
+/** Água mais perto com chão firme do lado (onde o pescador consegue jogar a linha). */
+function fishSpot() {
+  const z = ZONES[player.zone];
+  let best = null,
+    bd = 1e9;
+  for (let y = 1; y < z.h - 1; y++)
+    for (let x = 1; x < z.w - 1; x++) {
+      if (z.map[y][x] !== "~") continue;
+      const d = Math.abs(x - player.x) + Math.abs(y - player.y);
+      if (d >= bd) continue;
+      // rio ou lago de verdade, não o chafariz da praça (pouca água em volta)
+      let agua = 0;
+      for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (z.map[yy] && z.map[yy][xx] === "~") agua++;
+      if (agua < 12) continue;
+      if ([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => walkable(player.zone, x + dx, y + dy))) ((bd = d), (best = { x, y }));
+    }
+  return best;
 }
 /** Clientes, ladrão e pontos de patrulha no mapa. */
 function jobDrawList(list, t) {

@@ -195,9 +195,12 @@ function simBar() {
 function simTick(dt) {
   const D = player.demoSim;
   const el = simBar();
-  const show = game.mode !== "title" && !D.over;
+  // some nas telas cheias (carreiras, bolsa, loja...): ela tapava o título delas
+  const show = (game.mode === "world" || game.mode === "choice" || game.mode === "cutscene") && !D.over;
   el.style.display = show ? "flex" : "none";
-  if (!show) return;
+  simJobGuide((show && game.mode === "world") || (game.mode === "ges" && !D.over));
+  if (player.job && player.job.cargo > 0 && !D.over && typeof simJobDone === "function") simJobDone();
+  if (game.mode === "title" || D.over) return;
   // o relógio só começa quando o jogador já escolheu a casa e leu as boas-vindas
   const choiceOpen = byId("choice") && byId("choice").style.display !== "none" && byId("choice").style.display !== "";
   // (a escolha da casa abre logo depois das boas-vindas: espera 3 s de jogo livre)
@@ -219,6 +222,72 @@ function simTick(dt) {
   const minute = Math.floor(D.t / 60);
   if (next && minute !== D.tipAt && game.mode === "world" && !game.dialog) ((D.tipAt = minute), toast(next[2], 4200));
   if (left <= 0) simEnd();
+}
+/* ----- painel "Como trabalhar": os passos do turno, com o passo da vez aceso ----- */
+const simKey = () => (matchMedia("(pointer:coarse)").matches ? "o botão A" : "E");
+function simJobSteps() {
+  const j = player.job;
+  if (!j) return null;
+  const p = PROFESSIONS[j.id] || { n: "Tendinha" };
+  const K = simKey();
+  const tg = typeof findTarget === "function" && game.mode === "world" ? findTarget() : null;
+  const L = (tg && tg.l) || "";
+  const drop = JOB_DROPS[j.id] && JOB_DROPS[j.id][j.zone];
+  let steps, cur;
+  if (j.id === "pescador") {
+    steps = [
+      "Siga a seta dourada até a beira da água.",
+      `Fique de frente para a água, aperte ${K} e escolha <b>Pescar</b>.`,
+      `Espere o peixe morder (o "!" aparece) e aperte ${K} na hora.`,
+      `Briga com o peixe: toque ${K} várias vezes para manter a faixa verde em cima do peixe até a linha encher.`,
+    ];
+    cur = game.reel ? 3 : game.fish ? 2 : /^Pescar/.test(L) ? 1 : 0;
+  } else if (p.tile) {
+    const alvo = { lenhador: "uma árvore", fazendeiro: "o trigo da plantação", minerador: "uma pedra" }[j.id] || "o recurso";
+    const mouse = matchMedia("(pointer:coarse)").matches ? "o dedo" : "o mouse";
+    steps = [
+      `Siga a seta dourada até ${alvo}.`,
+      `Fique de frente para ${j.id === "fazendeiro" ? "ele" : "ela"} e aperte ${K}: abre o minijogo.`,
+      `No minijogo, faça o que está escrito no alto (arraste com ${mouse}). Acertou? O teste acaba e você recebe.`,
+    ];
+    cur = game.mode === "ges" ? 2 : L.startsWith(p.verb) ? 1 : 0;
+  } else if (j.id === "carregador") {
+    steps = [`Siga a seta até o armazém e aperte ${K} para pegar uma caixa.`, `Leve a caixa até o lugar que a seta mostra e aperte ${K} na porta.`];
+    cur = j.step === "levar" ? 1 : 0;
+  } else if (j.id === "guarda") {
+    steps = ["Siga a seta até o ponto de patrulha.", `Se aparecer um ladrão, a seta corre atrás dele: chegue perto e aperte ${K} para prender.`];
+    cur = (game.walkers || []).some((w) => w.thief) ? 1 : 0;
+  } else if (j.id === "feirante" || j.id === "stall") {
+    steps = ["Fique na sua banca da feira.", `Quando um cliente chegar, olhe para ele e aperte ${K} antes que ele desista.`];
+    cur = (game.jobCustomers || []).length ? 1 : 0;
+  } else {
+    steps = ["Siga a seta dourada até o local de trabalho.", `Lá dentro, aperte ${K} nas estações e siga as instruções da tela.`];
+    cur = player.zone === "interior" ? 1 : 0;
+  }
+  if (game.mode === "ges" && !p.tile) cur = steps.length - 1;
+  return { n: p.n, icon: p.icon || "bag", steps, cur, j };
+}
+function simJobGuide(on) {
+  let el = byId("demoJobGuide");
+  const S = on && player.demoSim && !player.demoSim.over ? simJobSteps() : null;
+  if (!S) return el && (el.style.display = "none");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "demoJobGuide";
+    el.style.cssText = "position:fixed;left:12px;top:180px;z-index:55;width:min(250px,40vw);background:rgba(26,16,40,.92);color:#f2e8d0;border:2px solid #f2c14e;border-radius:12px;padding:10px 12px;font:13px/1.35 'Pixelify Sans',sans-serif;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.4)";
+    document.body.appendChild(el);
+  }
+  const h =
+    `<div style="font-size:15px;color:#f2c14e;margin-bottom:6px">${typeof iconHTML === "function" ? iconHTML(S.icon, 16) : ""} Como trabalhar: ${S.n}</div>` +
+    S.steps
+      .map(
+        (t, i) =>
+          `<div style="display:flex;gap:6px;margin:4px 0;padding:4px 6px;border-radius:6px;${i === S.cur ? "background:rgba(242,193,78,.22);color:#fff" : i < S.cur ? "opacity:.5" : "opacity:.8"}"><b style="color:${i === S.cur ? "#f2c14e" : "#cfc3e6"}">${i < S.cur ? "✓" : i + 1}</b><span>${t}</span></div>`,
+      )
+      .join("") +
+    `<div style="margin-top:6px;font-size:12px;color:#cfc3e6">Na demo é só um teste: faça <b style="color:#f2c14e">uma vez</b> e pronto, sem turno inteiro.</div>`;
+  if (el.dataset.h !== h) ((el.innerHTML = h), (el.dataset.h = h));
+  el.style.display = "block";
 }
 /** Para onde a seta dourada aponta na demo do Simulador (o próximo teste que falta). */
 let simBoard = null;
@@ -292,23 +361,62 @@ function simEnd() {
 if (DEMO) {
   // o que a demo do simulador acompanha
   const mark = (k) => player && player.demoSim && lifeMode() && simMark(k);
-  // pegar um trabalho já conta (antes só contava ao ganhar dinheiro no meio do turno)
+  // Na demo o trabalho é só um teste: fez a mecânica UMA vez, recebe e acabou
+  // (sem turno de 4 horas nem ir entregar na peixaria/marcenaria).
+  const simOn = () => player && player.demoSim && lifeMode() && !player.demoSim.over;
+  let simDone = false;
+  window.simJobDone = function () {
+    const j = player.job;
+    if (!j || simDone) return;
+    simDone = true;
+    const p = PROFESSIONS[j.id] || { n: "Tendinha", pay: 5 };
+    if (j.cargo > 0) {
+      const n = j.cargo;
+      j.cargo = 0;
+      j.done += n;
+      earn(jobPay ? jobPay((p.pay || 5) * n) : (p.pay || 5) * n, `Vendeu ${n} ${p.unit || "item"}(s).`);
+    }
+    setTimeout(() => {
+      simDone = false;
+      if (!player.job) return;
+      if (game.reel) game.reel = null;
+      if (game.fish) game.fish = null;
+      endJob("Teste do trabalho feito! Na demo basta uma vez.");
+      mark("job");
+    }, 900);
+  };
   if (typeof startJob === "function") {
     const jBase = startJob;
     startJob = function () {
       const r = jBase.apply(this, arguments);
-      if (player && player.demoSim && lifeMode()) {
-        mark("job");
-        setTimeout(() => toast("Dica: o turno pode ser encerrado a qualquer hora pelo Quadro de Trabalhos (Encerrar o turno agora).", 4200), 4800);
-      }
+      if (simOn()) setTimeout(() => toast("Na demo é só um teste: faça o trabalho uma vez. O painel da esquerda mostra cada passo.", 4200), 2600);
+      return r;
+    };
+  }
+  if (typeof jobInteract === "function") {
+    const jiBase = jobInteract;
+    jobInteract = function () {
+      const r = jiBase.apply(this, arguments);
+      if (simOn() && player.job && player.job.cargo > 0) simJobDone();
+      return r;
+    };
+  }
+  if (typeof jobOnFish === "function") {
+    const jfBase = jobOnFish;
+    jobOnFish = function () {
+      const r = jfBase.apply(this, arguments);
+      if (simOn() && player.job && player.job.cargo > 0) simJobDone();
       return r;
     };
   }
   if (typeof earn === "function") {
     const eBase = earn;
     earn = function () {
-      mark("job");
-      return eBase.apply(this, arguments);
+      const r = eBase.apply(this, arguments);
+      // trabalhos sem coleta (carregador, guarda, feira, ofícios por dentro): a 1ª tarefa paga já encerra
+      if (simOn() && player.job) simJobDone();
+      else mark("job");
+      return r;
     };
   }
   if (typeof useItemEffect === "function") {
@@ -316,6 +424,31 @@ if (DEMO) {
     useItemEffect = function (id) {
       const r = uBase.apply(this, arguments);
       if (ITEMS[id] && ["food", "cons"].includes(ITEMS[id].tipo)) mark("eat");
+      return r;
+    };
+  }
+  // na tela de carreiras: os três trabalhos mais fáceis de testar vêm primeiro e marcados
+  if (typeof openCareers === "function") {
+    const ocBase = openCareers;
+    openCareers = function () {
+      const r = ocBase.apply(this, arguments);
+      const el = byId("careers");
+      if (!(el && player && player.demoSim && lifeMode() && !player.demoSim.over)) return r;
+      const grid = el.querySelector(".cr-grid");
+      const FACEIS = ["pescador", "fazendeiro", "lenhador"];
+      for (const id of FACEIS) {
+        const card = grid && el.querySelector(`[data-job="${id}"]`) && el.querySelector(`[data-job="${id}"]`).closest(".cr-card");
+        if (!card) continue;
+        card.style.outline = "3px solid #f2c14e";
+        card.style.outlineOffset = "-3px";
+        grid.prepend(card);
+      }
+      if (grid) {
+        const tip = document.createElement("div");
+        tip.style.cssText = "margin:4px 0 10px;padding:8px 12px;border:2px solid #f2c14e;border-radius:10px;background:rgba(242,193,78,.14);color:#f2e8d0;font:14px/1.35 'Pixelify Sans',sans-serif";
+        tip.innerHTML = `<b style="color:#f2c14e">Demo:</b> para testar rápido, escolha <b>Lenhador</b>, <b>Fazendeiro</b> ou <b>Pescador</b> (marcados). Depois de clicar em Trabalhar, um painel do lado esquerdo mostra cada passo e as teclas.`;
+        grid.before(tip);
+      }
       return r;
     };
   }
