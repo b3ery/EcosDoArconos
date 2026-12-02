@@ -34,3 +34,51 @@
 @keyframes fd-runa{0%,100%{transform:translateY(0);filter:brightness(1)}50%{transform:translateY(-.6vmin);filter:brightness(1.4)}}
 @keyframes fd-flutua{0%,100%{transform:translateY(0)}50%{transform:translateY(-1vmin)}}
 @media (prefers-reduced-motion:reduce){#fimDemo,#fimDemo *{animation:none!important}}
+
+/* ===== cena de abertura da demo (antes de jogar) ===== */
+#demoIntro{position:fixed;inset:0;z-index:2147481000;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 38%,#3a2260 0%,#1a0f2e 50%,#0a0612 100%);color:#f2e8d0;font-family:"VT323",monospace;animation:fd-entra .8s ease both}
+#demoIntro .estrelas,#demoIntro .lua,#demoIntro .casas{position:absolute}
+#demoIntro .estrelas{inset:0;background-image:radial-gradient(2px 2px at 12% 20%,#fff,transparent),radial-gradient(2px 2px at 33% 72%,#fff,transparent),radial-gradient(3px 3px at 58% 14%,#fff,transparent),radial-gradient(2px 2px at 80% 64%,#fff,transparent),radial-gradient(2px 2px at 90% 30%,#fff,transparent),radial-gradient(3px 3px at 22% 48%,#fff,transparent),radial-gradient(2px 2px at 45% 38%,#fff,transparent);opacity:.7;animation:fd-pisca 3s ease-in-out infinite alternate}
+#demoIntro .lua{top:7%;right:9%;width:11vmin;height:11vmin;border-radius:50%;background:#fbf0b0;box-shadow:0 0 6vmin rgba(251,240,176,.35);transition:background 1.5s,box-shadow 1.5s}
+#demoIntro.dia{background:radial-gradient(ellipse at 50% 30%,#ffd9a0 0%,#e8925a 40%,#4a2a5a 100%)}
+#demoIntro.dia .lua{background:#fff2b0;box-shadow:0 0 10vmin rgba(255,220,120,.8)}
+#demoIntro .casas{left:0;right:0;bottom:0;height:14vmin;background:
+  linear-gradient(#0b0714,#0b0714) 0 100%/100% 3vmin no-repeat,linear-gradient(#0b0714,#0b0714) 8% 100%/7vmin 9vmin no-repeat,
+  linear-gradient(#0b0714,#0b0714) 18% 100%/6vmin 7vmin no-repeat,linear-gradient(#0b0714,#0b0714) 50% 100%/12vmin 13vmin no-repeat,
+  linear-gradient(#0b0714,#0b0714) 80% 100%/9vmin 8vmin no-repeat,linear-gradient(#0b0714,#0b0714) 92% 100%/6vmin 10vmin no-repeat}
+#demoIntro .andando{position:absolute;bottom:2.6vmin;left:-20vmin;width:16vmin;height:16vmin;image-rendering:pixelated;animation:di-anda 9s linear forwards;filter:drop-shadow(0 0 2vmin rgba(170,130,255,.7))}
+#demoIntro .quadro{position:relative;max-width:min(88vw,120vmin);text-align:center;padding:3vmin;display:flex;flex-direction:column;align-items:center;gap:2.2vmin;margin-bottom:12vmin}
+#demoIntro .selo{font-family:"Pixelify Sans",sans-serif;font-weight:700;letter-spacing:.3em;color:#cdb8f0;font-size:min(3vw,3vmin)}
+#demoIntro .fala{font-size:min(5vw,5.2vmin);line-height:1.25;min-height:3.8em;max-width:100vmin;text-shadow:0 .2vmin 0 #000;animation:di-fala .7s ease both}
+#demoIntro .fala b{color:#ffd35a;font-weight:400}
+#demoIntro .runas{display:flex;gap:2vmin}
+#demoIntro .runas svg{width:min(6vw,6vmin);height:min(6vw,6vmin);animation:fd-runa 2s ease-in-out infinite}
+#demoIntro .teclas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6vmin;width:min(86vw,100vmin);animation:di-fala .7s ease both}
+#demoIntro .tecla{background:rgba(26,16,40,.85);border:.35vmin solid #8a6ad0;border-radius:1.6vmin;padding:1.4vmin;display:flex;flex-direction:column;align-items:center;gap:.6vmin;font-size:min(3.2vw,3.2vmin)}
+#demoIntro .tecla kbd{font-family:"Pixelify Sans",sans-serif;font-weight:700;color:#1a0f2a;background:linear-gradient(#fff3c0,#f2c14e);border-radius:1vmin;padding:.3vmin 1.2vmin;box-shadow:0 .5vmin 0 #8a5a14;font-size:min(3.4vw,3.4vmin)}
+#demoIntro .botoes{display:flex;gap:2vmin;align-items:center}
+#demoIntro button{font-family:"Pixelify Sans",sans-serif;font-weight:700;font-size:min(3.6vw,3.6vmin);padding:1.3vmin 3.4vmin;border-radius:2vmin;cursor:pointer}
+#demoIntro .principal{color:#1a0f2a;background:linear-gradient(#ffe38a,#f2b638);border:.4vmin solid #fff3c0;box-shadow:0 .6vmin 0 #8a5a14}
+#demoIntro .secundario{color:#cfc3e6;background:transparent;border:.3vmin solid #5a4a8a}
+#demoIntro .pontos{display:flex;gap:1vmin}#demoIntro .pontos i{width:1.4vmin;height:1.4vmin;border-radius:50%;background:#5a4a8a}#demoIntro .pontos i.on{background:#ffd35a}
+@media (max-aspect-ratio:1/1){#demoIntro .teclas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@keyframes di-anda{to{left:42%}}
+@keyframes di-fala{from{opacity:0;transform:translateY(1.5vmin)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#demoIntro,#demoIntro *{animation:none!important}}
+
+/* treino rápido da demo: o cartão de tutorial fica grande, no alto e no meio da tela */
+#coach.demo-coach{left:50%;right:auto;top:64px;bottom:auto;transform:translateX(-50%);width:min(560px,92vw);font-size:17px;padding:.7em 1em .8em;border-width:3px;box-shadow:0 0 0 4px rgba(242,193,78,.18),0 10px 26px rgba(0,0,0,.5);animation:none}
+#coach.demo-coach .tut-t{font-size:1.15em;margin:.45em 0}
+#coach.demo-coach .tut-t kbd{font-size:1.1em;padding:0 .45em}
+.demo-pulsa{animation:demoPulsa 1s ease-in-out infinite!important;box-shadow:0 0 0 3px #ffd35a!important}
+@keyframes demoPulsa{50%{transform:scale(1.12)}}
+#demoIntro.dia .selo{color:#5a2a40}
+#demoIntro.dia .fala{color:#fff;text-shadow:0 .25vmin 0 #5a2a18,0 0 1.2vmin rgba(90,40,20,.6)}
+#hud.demo-pulsa{animation:none!important;outline:3px solid #ffd35a;outline-offset:3px;border-radius:8px}
+@media (max-height:520px){
+  #coach.demo-coach{top:50px;width:min(440px,62vw);font-size:12px;padding:.45em .8em .5em}
+  #coach.demo-coach .tut-t{font-size:1.05em;margin:.25em 0}
+  #demoIntro .quadro{gap:1.4vmin;margin-bottom:10vmin}
+}
+#optb.demo-pulsa{animation:demoPulsa 1s ease-in-out infinite!important}

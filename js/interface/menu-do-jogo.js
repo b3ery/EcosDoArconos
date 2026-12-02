@@ -42,6 +42,7 @@
               ["Calendário e diário", "clock", "", click("calb")],
               ["Decorar a casa", "house", "", click("tR")],
               ["Cavalo", "paw", "C", click("tC")],
+              ["Governar o reino", "crown", "K", () => typeof kingdomsMenu === "function" && kingdomsMenu()],
             ],
           ]
         : [

@@ -157,11 +157,13 @@ const SIM_GOALS = [
   ["talk", "Conversar", "Chegue perto de um morador, aperte E e escolha uma ação no menu em pizza."],
   ["buy", "Comprar", "Fale com um vendedor do mercado e compre alguma coisa."],
   ["eat", "Comer", "Coma ou beba algo: teclas 1 a 9 na barra de baixo (ou I, inventário)."],
-  ["gov", "Governar", "Você é a realeza nesta demo: aperte K e mude impostos, decretos ou o regime."],
+  ["gov", "Governar", matchMedia("(pointer:coarse)").matches ? "Você é a realeza nesta demo: toque em Menu, depois Governar o reino, e mude impostos, decretos ou o regime." : "Você é a realeza nesta demo: aperte K e mude impostos, decretos ou o regime."],
 ];
 function simStart() {
   player.demoSim = { t: 0, job: false, talk: false, buy: false, eat: false, gov: false, over: false };
   player.tutAsked = true; // sem a pergunta "Primeira vez aqui?" no meio da demo
+  player.tutDone = false; // o treino rápido da demo (andar, bolsa, missões, painel)
+  player.tutStep = 0;
   // algo para comer e beber já na barra de baixo
   if (typeof addItem === "function") for (const [it, n] of [["pao", 2], ["agua", 2]]) if (ITEMS[it] && itemCount(it) < n) addItem(it, n - itemCount(it));
   // para mostrar o governo, quem joga a demo usa a coroa de Aurélia
@@ -174,13 +176,8 @@ function simStart() {
   // o regime fica para o teste "Governar" (K): não abre a pergunta sozinha
   if (!player.crownRegime) player.crownRegime = -1;
   saveGame();
-  setTimeout(() => {
-    if (game.mode === "world" && !game.dialog)
-      say([
-        ["Demo", "Bem-vindo à demo do Simulador de Vida! Você tem 5 minutos em Cinzaluz, e a coroa de Aurélia está com você."],
-        ["Demo", "Experimente cinco coisas, na ordem que quiser: trabalhar, conversar, comprar, comer e governar o reino. A lista fica no alto da tela e a seta dourada mostra a próxima."],
-      ]);
-  }, 1400);
+  // a cena de abertura (o treino rápido vem logo depois)
+  setTimeout(() => demoIntro(true), 300);
 }
 function simBar() {
   let el = byId("demoSimBar");
@@ -205,7 +202,7 @@ function simTick(dt) {
   const choiceOpen = byId("choice") && byId("choice").style.display !== "none" && byId("choice").style.display !== "";
   // (a escolha da casa abre logo depois das boas-vindas: espera 3 s de jogo livre)
   if (!D.go) D.free = game.mode === "world" && !game.dialog && !choiceOpen ? (D.free || 0) + dt : 0;
-  if (!D.go && (D.free > 3 || (player.home && D.free > 0.5))) D.go = true;
+  if (!D.go && (D.free > 3 || (player.home && D.free > 0.5)) && simTrainDone() && !byId("demoIntro")) D.go = true;
   if (D.go && !game.paused && game.mode !== "cutscene") D.t += dt;
   const left = Math.max(0, SIM_DEMO_S - D.t);
   const mm = Math.floor(left / 60),
@@ -216,7 +213,7 @@ function simTick(dt) {
   el.innerHTML =
     `<span style="font-size:22px;color:${late ? "#ff6b5a" : "#f2c14e"};${late && Math.floor(D.t * 2) % 2 ? "opacity:.55" : ""}">⏳ ${mm}:${ss}</span>` +
     SIM_GOALS.map(([k, n]) => `<span style="opacity:${D[k] ? 0.55 : 1}${D[k] ? ";color:#7bd88f" : ""}">${D[k] ? "✓" : "○"} ${n}</span>`).join("") +
-    (nxt ? `<span style="color:#cfc3e6;font-size:12px">siga a seta dourada</span>` : "");
+    (!D.go ? `<span style="color:#cfc3e6;font-size:12px">o relógio começa depois do treino</span>` : nxt ? `<span style="color:#cfc3e6;font-size:12px">siga a seta dourada</span>` : "");
   // a cada minuto, lembra o que falta
   const next = SIM_GOALS.find(([k]) => !D[k]);
   const minute = Math.floor(D.t / 60);
@@ -519,15 +516,14 @@ if (DEMO) {
       player.demo = true;
       player.tutDone = false;
       player.tutAsked = true;
+      player.tutStep = 0;
       // na demo as seis runas e todos os feitiços já vêm liberados para testar
       player.runes = ORDER.slice();
       if (typeof SPELLS !== "undefined") player.spells = Object.keys(SPELLS);
       demoQuiet();
       saveGame();
-      setTimeout(() => {
-        if (game.mode === "world" && !game.dialog)
-          say([["Demo", "Bem-vindo à demo do Ecos do Arcano! Você vai jogar o começo da história: treinar, explorar Cinzaluz e o Bosque e enfrentar o primeiro Guardião. As seis runas já estão liberadas para você testar todos os feitiços. Siga a seta dourada e os cartões de ajuda."]]);
-      }, 1200);
+      // a cena de abertura e depois o treino rápido
+      setTimeout(() => demoIntro(false), 300);
     }
     return r;
   };
@@ -575,4 +571,158 @@ if (DEMO) {
       lastStep = s.id;
     }
   };
+}
+
+/* ===================== CENA DE ABERTURA E TREINO RÁPIDO (as duas demos) ===================== */
+// Antes de jogar: uma cena curta (noite em Cinzaluz, o mago de quem joga chegando)
+// com a história em poucas frases e um quadro com os controles. Depois, um
+// "Treino rápido" grande no alto da tela: andar, abrir a bolsa, ver as missões
+// e a Jornada (ou o painel do Simulador). Na demo do Simulador o relógio dos
+// 5 minutos só começa quando o treino acaba.
+const DEMO_TOUCH = matchMedia("(pointer:coarse)").matches;
+const kb = (k, touch) => (DEMO_TOUCH ? `<b>${touch}</b>` : `<kbd>${k}</kbd>`);
+function demoTutSteps() {
+  const sim = lifeMode();
+  const andar = { t: DEMO_TOUCH ? "Ande: arraste o dedo no lado esquerdo da tela (o direcional aparece ali)." : "Ande pela vila com <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou as setas.", done: () => game.tutMoved >= 4, pulse: null };
+  // no celular a bolsa, as missões e a Jornada ficam dentro do botão Menu
+  const bolsa = { t: DEMO_TOUCH ? "Abra a bolsa: toque em <b>Menu</b> e depois em <b>Mochila</b>. Ali ficam a comida, as poções e as roupas. Depois feche no <b>✕</b>." : "Abra a bolsa: <kbd>I</kbd>. Ali ficam a comida, as poções e as roupas. Depois feche com <kbd>Esc</kbd>.", done: () => game.mode === "inv", pulse: DEMO_TOUCH ? "optb" : null };
+  const missoes = { t: DEMO_TOUCH ? "Veja as missões: <b>Menu</b> e depois <b>Missões</b>. Mostra o que fazer agora e o que vem depois." : "Veja as missões: <kbd>Q</kbd>. Mostra o que fazer agora e o que vem depois.", done: () => game.mode === "quests", pulse: DEMO_TOUCH ? "optb" : null };
+  if (!sim)
+    return [
+      andar,
+      bolsa,
+      ...(DEMO_TOUCH ? [] : [missoes]), // no celular da História, as missões ficam no alto da tela (o objetivo)
+      { t: DEMO_TOUCH ? "Abra a sua Jornada: <b>Menu</b> e depois <b>Jornada</b>. É o diário de tudo o que você fez, salvou e escolheu." : "Abra a sua Jornada: <kbd>J</kbd>. É o diário de tudo o que você fez, salvou e escolheu.", done: () => game.mode === "jornada", pulse: DEMO_TOUCH ? "optb" : null },
+      { t: `Converse: chegue perto de alguém e aperte ${kb("E", "o botão A")}.`, done: () => game.mode === "choice" || !!game.dialog, pulse: "tA" },
+      { t: "Pronto! Agora siga a <b style='color:var(--gold)'>seta dourada</b>: ela sempre mostra o próximo passo da história.", done: () => game.tutT > 7, pulse: null },
+    ];
+  return [
+    andar,
+    bolsa,
+    missoes,
+    { t: "Olhe o painel no canto de cima: vida, ouro e as necessidades (fome, sede, energia, higiene e diversão). Se uma acabar, você passa mal.", done: () => game.tutT > 6, pulse: "hud" },
+    { t: "Treino feito! O relógio de 5 minutos começou. A lista no alto mostra o que testar, e a <b style='color:var(--gold)'>seta dourada</b> leva até lá.", done: () => game.tutT > 6, pulse: null },
+  ];
+}
+const demoTutOn = () => DEMO && player && (player.demo || player.demoSim) && !player.tutDone;
+/** O treino do Simulador já passou da parte em que o relógio fica parado? */
+const simTrainDone = () => player.tutDone || (player.tutStep || 0) >= demoTutSteps().length - 1;
+
+if (DEMO) {
+  const tsBase = tutSteps;
+  tutSteps = function () {
+    return player && (player.demo || player.demoSim) ? demoTutSteps() : tsBase.apply(this, arguments);
+  };
+  // o cartão fica grande, no alto e no meio; o botão da vez pisca (celular)
+  const stBase = showTut;
+  showTut = function (text, i, n) {
+    stBase.apply(this, arguments);
+    const el = byId("coach");
+    if (!el || !(player.demo || player.demoSim)) return;
+    el.classList.add("demo-coach");
+    const h = el.querySelector(".tut-h");
+    if (h && h.firstChild && !h.dataset.demo) {
+      h.innerHTML = h.innerHTML.replace("Primeiros passos", "Treino rápido");
+      h.dataset.demo = "1";
+      const sk = byId("tutskip");
+      if (sk)
+        sk.onclick = () => {
+          player.tutDone = true;
+          saveGame();
+          hideTut();
+        };
+    }
+    const intro = byId("demoIntro");
+    const show = !intro && !game.dialog && ["world", "inv", "quests", "jornada"].includes(game.mode);
+    el.style.display = show ? "block" : "none";
+    const st = demoTutSteps()[Math.min(i, n - 1)];
+    document.querySelectorAll(".demo-pulsa").forEach((b) => b.classList.remove("demo-pulsa"));
+    if (st && st.pulse && byId(st.pulse)) byId(st.pulse).classList.add("demo-pulsa");
+  };
+  const htBase = hideTut;
+  hideTut = function () {
+    document.querySelectorAll(".demo-pulsa").forEach((b) => b.classList.remove("demo-pulsa"));
+    return htBase.apply(this, arguments);
+  };
+}
+
+function demoIntro(sim, onEnd) {
+  if (byId("demoIntro")) return;
+  let mago = "";
+  try {
+    const frames = [0, 1].map((f) => {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 16 * 16;
+      drawRectsOn(cv, heroRects(player.look, "right", true, f), 16);
+      return cv.toDataURL();
+    });
+    mago = frames;
+  } catch (e) {}
+  const runas = typeof runeSVG === "function" ? `<div class="runas">${ORDER.map((r) => `<span>${runeSVG(r, 40)}</span>`).join("")}</div>` : "";
+  const nome = (player.name || "aprendiz").replace(/[<>&"]/g, "");
+  const T = DEMO_TOUCH;
+  const teclas = sim
+    ? [["Andar", T ? "Dedo à esquerda" : "WASD / setas"], ["Interagir e menu pizza", T ? "Botão A" : "E"], ["Bolsa", T ? "Menu → Mochila" : "I"], ["Missões", T ? "Menu → Missões" : "Q"], ["Governar o reino", T ? "Menu → Governar" : "K"], ["Comer e beber", T ? "Barra de baixo" : "1 a 9"]]
+    : [["Andar", T ? "Dedo à esquerda" : "WASD / setas"], ["Conversar e interagir", T ? "Botão A" : "E"], ["Bolsa", T ? "Menu → Mochila" : "I"], ["Missões", T ? "Objetivo no alto" : "Q"], ["Jornada", T ? "Menu → Jornada" : "J"], ["Mapa", T ? "Menu → Mapa" : "M"]];
+  const cenas = sim
+    ? [
+        { f: "Amanhece em <b>Cinzaluz</b>, a capital do Reino de Aurélia. Os sinos tocam, o mercado abre, a fumaça sobe das chaminés.", dia: true },
+        { f: `Hoje, <b>${nome}</b>, a vida é sua: trabalhar, fazer amigos, comprar, comer... e, só nesta demo, usar a <b>coroa de Aurélia</b>.`, dia: true },
+        { f: "Você tem <b>5 minutos</b>. O relógio só começa depois de um treino rápido de 1 minuto.", dia: true, teclas: true },
+      ]
+    : [
+        { f: "Há trezentos anos, o mago <b>Vesper</b> aprisionou as seis runas. Desde então, o mundo esqueceu como cantar." },
+        { f: `Na Vila de Cinzaluz, <b>${nome}</b>, um aprendiz, ainda ouve o eco da magia perdida...`, runas: true },
+        { f: "Nesta demo, você treina, explora Cinzaluz e o Bosque e liberta o primeiro Guardião, o <b>Ent</b>. As seis runas já estão com você.", runas: true },
+        { f: "Antes de começar, um treino rápido. Estes são os controles:", teclas: true },
+      ];
+  const el = document.createElement("div");
+  el.id = "demoIntro";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Abertura da demo");
+  el.innerHTML = `<div class="estrelas"></div><div class="lua"></div><div class="casas"></div>${mago ? `<img class="andando" alt="" src="${mago[0]}">` : ""}<div class="quadro"></div>`;
+  document.body.appendChild(el);
+  const img = el.querySelector(".andando");
+  let fr = 0;
+  const anim = img && setInterval(() => ((fr ^= 1), (img.src = mago[fr])), 260);
+  let i = -1;
+  const fim = () => {
+    if (!byId("demoIntro")) return;
+    clearInterval(anim);
+    removeEventListener("keydown", teclado, true);
+    el.remove();
+    playSound && playSound(660, 0.12, "triangle");
+    onEnd && onEnd();
+  };
+  const passo = () => {
+    i++;
+    if (i >= cenas.length) return fim();
+    const c = cenas[i];
+    el.classList.toggle("dia", !!c.dia);
+    const ultima = i === cenas.length - 1;
+    el.querySelector(".quadro").innerHTML =
+      `<div class="selo">${sim ? "DEMO · SIMULADOR DE VIDA" : "DEMO · MODO HISTÓRIA"}</div>` +
+      (c.runas ? runas : "") +
+      `<div class="fala" key="${i}">${c.f}</div>` +
+      (c.teclas ? `<div class="teclas">${teclas.map(([a, k]) => `<div class="tecla"><kbd>${k}</kbd><span>${a}</span></div>`).join("")}</div>` : "") +
+      `<div class="pontos">${cenas.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>` +
+      `<div class="botoes">${ultima ? "" : `<button class="secundario" id="diPular">Pular</button>`}<button class="principal" id="diSeguir">${ultima ? "Começar o treino" : "Continuar"}</button></div>`;
+    byId("diSeguir").onclick = passo;
+    if (byId("diPular")) byId("diPular").onclick = () => ((i = cenas.length - 2), passo());
+    try {
+      byId("diSeguir").focus();
+    } catch (e) {}
+    playSound && playSound(520 + i * 60, 0.08, "sine");
+  };
+  // enquanto a cena estiver aberta, o teclado não mexe no jogo de trás
+  function teclado(e) {
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === "enter" || k === " " || k === "e" || k === "arrowright") passo();
+    else if (k === "escape") ((i = cenas.length - 2), passo());
+  }
+  addEventListener("keydown", teclado, true);
+  passo();
 }
