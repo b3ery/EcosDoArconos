@@ -607,7 +607,7 @@ function jobTarget() {
   const p = PROFESSIONS[j.id];
   if (p && (p.tile || j.id === "pescador")) {
     if (j.cargo >= (p.carry || 1) || (j.cargo > 0 && j.id === "pescador")) return jobDrop();
-    if (!p.tile) return j.id === "pescador" ? fishSpot() : null;
+    if (!p.tile) return j.id === "pescador" && (typeof DEMO !== "undefined" && DEMO) ? fishSpot() : null; // seta até a água: só na demo
     let best = null,
       bd = 1e9;
     const z = ZONES[player.zone];

@@ -366,6 +366,8 @@
   };
 
   /* ----- a escada do calabouço (o calabouço fica embaixo do castelo de Cinzaluz) ----- */
+  // só na demo da apresentação; o jogo completo continua como era
+  const soDemo = () => (typeof DEMO !== "undefined" && DEMO);
   if (typeof enterJail === "function") {
     const castleB = () => (ZONES.vila.town.bld || []).find((b) => b.style === "castle");
     const gjBase = genInterior;
@@ -373,7 +375,7 @@
       const z = gjBase.apply(this, arguments);
       const G = game.inter;
       // genInterior roda antes de trocar de zona: player.zone ainda é a de fora
-      if (G && G.throne && G.st === "castle" && player.zone === "vila") {
+      if (soDemo() && G && G.throne && G.st === "castle" && player.zone === "vila") {
         G.jailStair = [1, z.h - 2];
         G.props = G.props.filter(([, x, y]) => !(x === 1 && y >= z.h - 3));
         G.people = (G.people || []).filter((q) => !(Math.round(q.x) <= 2 && Math.round(q.y) >= z.h - 3));
@@ -400,7 +402,7 @@
     leaveJail = function () {
       const back = game.jailBack;
       const cb = castleB();
-      if (!cb || (back && !back.castle)) return ljBase.apply(this, arguments);
+      if (!soDemo() || !cb || (back && !back.castle)) return ljBase.apply(this, arguments);
       player.jail = null;
       player.zone = "vila";
       player.x = cb.door[0];
@@ -418,7 +420,7 @@
     const ejBase = enterJail;
     enterJail = function (prisoner) {
       const r = ejBase.apply(this, arguments);
-      if (prisoner) game.jailBack = { castle: true };
+      if (prisoner && soDemo()) game.jailBack = { castle: true };
       return r;
     };
     const cjBase = crewDrawList;

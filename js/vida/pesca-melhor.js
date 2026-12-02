@@ -92,7 +92,7 @@
   // novo o menu "Água" (e até bebia a água do rio) em vez de puxar a linha.
   const itBase = interact;
   interact = function () {
-    if (game.reel) return fishAction();
+    if (game.reel && (typeof DEMO !== "undefined" && DEMO)) return fishAction(); // só na demo
     return itBase.apply(this, arguments);
   };
   function land(sp, f) {

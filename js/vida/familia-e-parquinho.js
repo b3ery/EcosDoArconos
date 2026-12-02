@@ -199,7 +199,7 @@
   // filho, brincar...). Sem argumento (tecla N, Menu de Ações) abre "quem controlar".
   const fmPessoa = familyMenu;
   window.familyMenu = function (f) {
-    if (f && f.kind) return fmPessoa.apply(this, arguments);
+    if (f && f.kind && (typeof DEMO !== "undefined" && DEMO)) return fmPessoa.apply(this, arguments); // só na demo
     if (!life()) return toast("A família só existe no Simulador de Vida.", 2200);
     const opts = [];
     for (const k of player.kids || []) {

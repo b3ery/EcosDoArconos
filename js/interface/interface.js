@@ -745,7 +745,7 @@ function drawQuestArrow(t, camX, camY, Z = 1) {
       ey1 = ex < 180 && ey0 < 130 ? 130 : ey0;
     // não deixa a seta (e os "passos") sumirem atrás do minimapa redondo
     const MM = window.MINIMAP_HIT;
-    const ey = MM && MM.cx && game.showMM !== false && Math.abs(ex - MM.cx) < MM.r + 40 && ey1 < MM.cy + MM.r + 30 ? MM.cy + MM.r + 30 : ey1;
+    const ey = (typeof DEMO !== "undefined" && DEMO) && MM && MM.cx && game.showMM !== false && Math.abs(ex - MM.cx) < MM.r + 40 && ey1 < MM.cy + MM.r + 30 ? MM.cy + MM.r + 30 : ey1;
     ctx.translate(ex, ey);
     ctx.rotate(a);
     ctx.fillStyle = "#f2c14e";

@@ -29,7 +29,7 @@ function botDefine() {
   if (typeof NPC_GENDER !== "undefined") NPC_GENDER[BOT_ID] = "f";
   if (typeof ROMANCE !== "undefined" && !ROMANCE.includes(BOT_ID)) ROMANCE.push(BOT_ID);
 }
-const botOn = () => !!(player && player.relBot && lifeMode());
+const botOn = () => !!(player && player.relBot && lifeMode() && typeof DEMO !== "undefined" && DEMO);
 
 /** Liga o bot: casado com quem joga, amizade cheia, do lado do jogador. */
 function relBotStart() {
@@ -164,7 +164,8 @@ function relBotMenu() {
 }
 
 // nos cards do painel TESTES (F9): na aba Apresentação (a primeira) e na Começo, só no Simulador
-if (typeof DEV_ACTIONS !== "undefined") {
+// só na demo da apresentação: o jogo completo não ganha o card
+if (typeof DEV_ACTIONS !== "undefined" && typeof DEMO !== "undefined" && DEMO) {
   const card = ["Relacionamento: bot de beijos e filho", "heart", () => (closeDevPanel(), player.relBot ? relBotMenu() : relBotStart()), () => !!(player && player.relBot), "vida"];
-  for (const aba of ["demo", "comeco"]) if (DEV_ACTIONS[aba]) DEV_ACTIONS[aba].push(card);
+  if (DEV_ACTIONS.demo) DEV_ACTIONS.demo.push(card);
 }
