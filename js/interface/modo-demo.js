@@ -238,7 +238,7 @@ function simTarget() {
     return best;
   };
   const npcs = Z.npcList || [];
-  const isShop = (n) => window.FRIENDS && FRIENDS[n[2]] && FRIENDS[n[2]].shop;
+  const isShop = (n) => typeof FRIENDS !== "undefined" && FRIENDS[n[2]] && FRIENDS[n[2]].shop;
   // um alvo para cada objetivo; a seta segue a MESMA ordem do texto da barra
   // ("Agora: ..."), senão ela apontava para uma coisa e o texto pedia outra
   const alvo = {};

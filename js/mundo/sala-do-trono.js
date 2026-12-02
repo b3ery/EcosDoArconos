@@ -364,4 +364,89 @@
     // lustres por cima de tudo
     list.push({ y: 999, draw: () => [5.6, 9.2].forEach((y) => drawChandelier(G.tx * TILE, y, t)) });
   };
+
+  /* ----- a escada do calabouço (o calabouço fica embaixo do castelo de Cinzaluz) ----- */
+  if (typeof enterJail === "function") {
+    const castleB = () => (ZONES.vila.town.bld || []).find((b) => b.style === "castle");
+    const gjBase = genInterior;
+    genInterior = function (b) {
+      const z = gjBase.apply(this, arguments);
+      const G = game.inter;
+      // genInterior roda antes de trocar de zona: player.zone ainda é a de fora
+      if (G && G.throne && G.st === "castle" && player.zone === "vila") {
+        G.jailStair = [1, z.h - 2];
+        G.props = G.props.filter(([, x, y]) => !(x === 1 && y >= z.h - 3));
+        G.people = (G.people || []).filter((q) => !(Math.round(q.x) <= 2 && Math.round(q.y) >= z.h - 3));
+        G.block.add(G.jailStair[0] + "," + G.jailStair[1]);
+      }
+      return z;
+    };
+    const isStair = (x, y) => {
+      const G = I();
+      return G && G.jailStair && x === G.jailStair[0] && y === G.jailStair[1];
+    };
+    const tsBase = targetAt;
+    targetAt = function (x, y) {
+      if (isStair(x, y)) return "Descer para o calabouço";
+      return tsBase.apply(this, arguments);
+    };
+    const isBase = interactAt;
+    interactAt = function (x, y) {
+      if (isStair(x, y)) return (playSound(220, 0.15, "triangle"), enterJail(false), (game.jailBack = { castle: true }));
+      return isBase.apply(this, arguments);
+    };
+    // sair do calabouço (cumpriu a pena, fugiu ou só visitou) sobe a escada e volta para dentro do castelo
+    const ljBase = leaveJail;
+    leaveJail = function () {
+      const back = game.jailBack;
+      const cb = castleB();
+      if (!cb || (back && !back.castle)) return ljBase.apply(this, arguments);
+      player.jail = null;
+      player.zone = "vila";
+      player.x = cb.door[0];
+      player.y = cb.y + cb.h;
+      enterBuilding(cb);
+      const G = game.inter;
+      if (G && G.jailStair) {
+        player.x = player.rx = G.jailStair[0] + 1;
+        player.y = player.ry = G.jailStair[1];
+        player.dir = "left";
+      }
+      saveGame();
+    };
+    // presos também saem pela escada do castelo
+    const ejBase = enterJail;
+    enterJail = function (prisoner) {
+      const r = ejBase.apply(this, arguments);
+      if (prisoner) game.jailBack = { castle: true };
+      return r;
+    };
+    const cjBase = crewDrawList;
+    crewDrawList = function (list, t) {
+      cjBase(list, t);
+      const G = I();
+      if (!G || !G.jailStair) return;
+      const [sx, sy] = G.jailStair;
+      list.push({
+        y: -3,
+        draw: () => {
+          const X = sx * TILE,
+            Y = sy * TILE;
+          ctx.fillStyle = "#1a1410"; // a boca escura da escada
+          ctx.fillRect(X + 2, Y + 2, TILE - 4, TILE - 4);
+          for (let k = 0; k < 4; k++) {
+            ctx.fillStyle = k % 2 ? "#6a6058" : "#7e746a";
+            ctx.fillRect(X + 4 + k * 2, Y + 4 + k * 6, TILE - 8 - k * 4, 5);
+            ctx.fillStyle = "#3a322c";
+            ctx.fillRect(X + 4 + k * 2, Y + 8 + k * 6, TILE - 8 - k * 4, 1);
+          }
+          ctx.fillStyle = "#4a3a2a"; // grade de ferro aberta encostada na parede
+          ctx.fillRect(X + 1, Y - 6, TILE - 2, 3);
+          ctx.fillStyle = "#2a2a30";
+          for (let i = 0; i < 4; i++) ctx.fillRect(X + 4 + i * 7, Y - 14, 2, 10);
+          ctx.fillRect(X + 2, Y - 14, TILE - 4, 2);
+        },
+      });
+    };
+  }
 })();
