@@ -340,8 +340,8 @@ function simGovSteps() {
     title: "Como governar o reino",
     steps: [
       "Aperte <kbd>K</kbd> para abrir os Reinos: quem governa cada um e se há guerra ou paz.",
-      "Escolha <b>Governar o reino</b>: é o seu menu de monarca (tesouro, exército, festas, corte).",
-      "Escolha <b>Imposto do reino</b> e mude: <b>baixo</b> agrada o povo, <b>alto</b> enche o tesouro.",
+      "Escolha <b>Governar o reino</b>: na demo são três decretos.",
+      "Use <b>uma</b> das três opções: mudar o <b>imposto</b>, dar uma <b>festa real</b> ou um <b>banquete</b>. Qualquer uma já conta.",
     ],
     cur,
     foot: `Imposto agora: <b style="color:#f2c14e">${player.royalTax || "normal"}</b>. No jogo completo ainda tem regimes, eleições, golpes e guerra.`,
@@ -398,10 +398,10 @@ function simJobGuide(on) {
   // governo: a opção da vez pisca em dourado
   document.querySelectorAll("#choice .demo-pulsa").forEach((b) => b.classList.remove("demo-pulsa"));
   if (S.n === "Governar" && game.mode === "choice") {
-    const alvo = S.cur === 1 ? /^Governar o reino/ : /^Imposto do reino/;
-    const i = (game.choice || []).findIndex((o) => alvo.test(o.t || ""));
-    const bt = i >= 0 && document.querySelectorAll("#choice button")[i];
-    if (bt && /Governar|Imposto/.test(bt.textContent)) bt.classList.add("demo-pulsa");
+    // destaca "Governar o reino" no K e, dentro dele, as três opções
+    const alvo = S.cur === 1 ? /^Governar o reino/ : /^(Imposto do reino|Dar uma festa real|Banquete para o povo)/;
+    const bts = document.querySelectorAll("#choice button");
+    (game.choice || []).forEach((o, i) => alvo.test(o.t || "") && bts[i] && bts[i].classList.add("demo-pulsa"));
   }
 }
 /** Para onde a seta dourada aponta na demo do Simulador (o próximo teste que falta). */
@@ -661,6 +661,23 @@ if (DEMO) {
     };
   }
   // (Governar conta quando o imposto muda: veja simTick)
+  // Na demo, o menu de monarca mostra só 3 opções para testar (como os 3 trabalhos)
+  if (typeof choice === "function") {
+    const chBase = choice;
+    choice = function (title, text, opts) {
+      if (player && player.demoSim && lifeMode() && Array.isArray(opts) && opts.some((o) => /^Imposto do reino/.test(o.t || "")) && opts.some((o) => /festa real/i.test(o.t || ""))) {
+        const TRES = [/^Imposto do reino/, /^Dar uma festa real/, /^Banquete para o povo/];
+        // festa e banquete também contam como "Governar" (o imposto conta quando muda)
+        const fica = TRES.map((re) => opts.find((o) => re.test(o.t || "")))
+          .filter(Boolean)
+          .map((o) => (/^Imposto/.test(o.t) ? o : { ...o, fn: () => (o.fn && o.fn(), setTimeout(() => simMark("gov"), 600)) }));
+        const fechar = opts.find((o) => /^Fechar/.test(o.t || "")) || { t: "Fechar", fn: null };
+        // título diferente: o Gabinete do Reino não entra (ele se acrescenta ao menu com o título original)
+        return chBase.call(this, `${title} (demo)`, "Na demo, três decretos para testar. No jogo completo tem gabinete, leis, guerra, corte, eleições e golpes.", fica.concat([fechar]));
+      }
+      return chBase.apply(this, arguments);
+    };
+  }
   // sem sair de Cinzaluz: as saídas da vila não levam a outro reino
   if (typeof simTravel === "function") {
     const stBase = simTravel;

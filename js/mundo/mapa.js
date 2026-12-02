@@ -1921,7 +1921,7 @@ function updateFishing(dt) {
     setTimeout(() => playSound(1100, 0.06, "square"), 90);
   } else if (f.phase === "bite") {
     f.bt += dt;
-    if (f.bt > (player.diff === "dificil" ? 0.65 : player.diff === "facil" ? 1.2 : 0.85)) {
+    if (f.bt > (player.diff === "dificil" ? 1.1 : player.diff === "facil" ? 2.2 : 1.6)) { // mais tempo para fisgar
       game.fish = null;
       toast("O peixe escapou! Seja mais rápido.", 2200);
     }

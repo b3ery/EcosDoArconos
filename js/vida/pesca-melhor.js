@@ -81,7 +81,7 @@
         return land(sp, f);
       }
       game.fish = null;
-      game.reel = { sp, f, x: f.x, y: f.y, fish: 0.5, tgt: 0.5, tT: 0, z: 0.35, v: 0, p: 0.3, size: 0.3 - Math.min(0.12, (sp[5] - 1) * 0.08) + (player.diff === "facil" ? 0.06 : 0) };
+      game.reel = { sp, f, x: f.x, y: f.y, fish: 0.5, tgt: 0.5, tT: 0, z: 0.3, v: 0, p: 0.4, size: 0.42 - Math.min(0.08, (sp[5] - 1) * 0.05) + (player.diff === "facil" ? 0.06 : 0) }; // faixa verde maior (pesca mais fácil)
       toast(`Fisgou! Toque E para manter a faixa verde em cima do peixe!`, 2600);
       playSound(900, 0.1, "square", 0.03);
       return;
@@ -134,15 +134,15 @@
     const d = R.sp[5];
     // o peixe muda de ideia de vez em quando e nada para lá
     R.tT -= dt;
-    if (R.tT <= 0) ((R.tgt = Math.random()), (R.tT = 0.4 + Math.random() * (1.4 - Math.min(1, d * 0.35))));
-    R.fish += (R.tgt - R.fish) * Math.min(1, dt * (1.2 + d * 1.3));
+    if (R.tT <= 0) ((R.tgt = Math.random()), (R.tT = 0.7 + Math.random() * (1.6 - Math.min(1, d * 0.3))));
+    R.fish += (R.tgt - R.fish) * Math.min(1, dt * (0.8 + d * 0.7)); // peixe mais lento
     // a faixa cai sozinha e sobe com os toques
     R.v -= 2.4 * dt;
     R.z = Math.max(0, Math.min(1 - R.size, R.z + R.v * dt));
     if (R.z <= 0 && R.v < 0) R.v = 0;
     if (R.z >= 1 - R.size && R.v > 0) R.v = 0;
     const inside = R.fish >= R.z && R.fish <= R.z + R.size;
-    R.p += (inside ? 0.32 : -0.22 * Math.sqrt(d)) * dt;
+    R.p += (inside ? 0.5 : -0.12 * Math.sqrt(d)) * dt; // linha enche mais rápido e esvazia mais devagar
     if (R.p >= 1) {
       game.reel = null;
       land(R.sp, R.f);
