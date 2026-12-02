@@ -89,3 +89,4 @@
 #demoIntro .fala b{color:#ffd35a}
 #demoIntro .tecla{background:rgba(42,28,66,.95)}
 #hotbar .hb-slot.demo-pulsa{border:3px solid #ffd35a!important;box-shadow:0 0 0 3px rgba(255,211,90,.4),0 0 14px rgba(255,211,90,.8)!important;animation:demoPulsa 1s ease-in-out infinite!important}
+#choice button.demo-pulsa{outline:4px solid #ffd35a!important;outline-offset:2px;animation:none!important;box-shadow:0 0 14px rgba(255,211,90,.8)!important}

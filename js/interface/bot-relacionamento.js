@@ -44,7 +44,7 @@ function relBotStart() {
   saveGame();
   toast("Bot Cupido chegou, já casado com você. Aperte E nele para testar beijos e filhos.", 4200);
 }
-function relBotStop() {
+function relBotStop(msg) {
   if (!player.relBot) return;
   const prev = player.relBot.prevSpouse;
   player.spouse = prev || null;
@@ -53,6 +53,7 @@ function relBotStop() {
   player.relBot = null;
   game.relBot = null;
   saveGame();
+  if (msg) return toast(msg, 3600);
   toast(prev ? `Bot desligado. ${NPCS[prev] ? NPCS[prev].nome.split(",")[0] : "Seu cônjuge"} voltou a ser seu cônjuge.` : "Bot desligado. Os filhos continuam na família.", 3200);
 }
 
@@ -73,6 +74,14 @@ function relBotInter(key) {
     }
     return oipBase.apply(this, arguments);
   };
+}
+/** Beijo com a MESMA cena do jogo normal (os dois de perto, corações); depois volta ao menu do bot. */
+function relBotKiss(key) {
+  game.simKiss = true;
+  game.relBotAfterAff = true;
+  if (typeof hidePie === "function") hidePie();
+  game.pieAnchor = null;
+  playAffection(key, { id: BOT_ID });
 }
 /** Ter um filho agora: usa a conversa de verdade do casal, sem esperar 1 dia desde o último bebê. */
 function relBotBaby() {
@@ -103,8 +112,8 @@ function relBotMenu() {
   const filho = meu[0];
   const n = player.kids.length;
   choice("Bot Cupido (teste)", `Casado com você desde o dia ${player.married}. Amizade ${friendship(BOT_ID)}/100 · Filhos: ${n ? player.kids.map((k) => `${k.name} (${kidStage(k).n})`).join(", ") : "nenhum ainda"}.`, [
-    { t: "Beijo no rosto", icon: "blush", fn: () => relBotInter("beijoR") },
-    { t: "Beijo apaixonado", icon: "heart", fn: () => relBotInter("beijo") },
+    { t: "Beijo apaixonado", icon: "heart", fn: () => relBotKiss("kiss") },
+    { t: "Beijo na testa", icon: "blush", fn: () => relBotKiss("forehead") },
     { t: "Todas as interações (menu em pizza)", icon: "chat", fn: () => ((game.relBotBack = false), (game.pieAnchor = B ? { x: B.x, y: B.y } : null), openInterPanel(BOT_ID)) },
     ...(filho ? [] : [{ t: "Ter um filho agora", icon: "gift", fn: relBotBaby }]),
     { t: "Desligar o bot", icon: "door", fn: relBotStop },
@@ -137,6 +146,7 @@ function relBotMenu() {
         } else if (d > 6) ((B.x = player.x), (B.y = player.y + 1));
       }
     }
+    if (game.relBotAfterAff && !game.affection && game.mode === "world" && !game.dialog) ((game.relBotAfterAff = false), relBotMenu());
     B.rx += (B.x - B.rx) * Math.min(1, dt * 10);
     B.ry += (B.y - B.ry) * Math.min(1, dt * 10);
   };

@@ -161,7 +161,7 @@ const SIM_GOALS = [
   ["eat", "Comer", "Coma ou beba algo: teclas 1 a 9 na barra de baixo (ou I, inventário)."],
   ["love", "Amor", "O Bot Cupido (o personagem com o coração em cima) está do seu lado: aperte E nele, dê um beijo e tenham um filho."],
   ["death", "Morte", "Aperte B (Livro das Mortes) e escolha um jeito de morrer para ver a cena. Na demo você volta à vida logo depois."],
-  ["gov", "Governar", matchMedia("(pointer:coarse)").matches ? "Você é a realeza nesta demo: toque em Menu, depois Governar o reino, e mude impostos, decretos ou o regime." : "Você é a realeza nesta demo: aperte K e mude impostos, decretos ou o regime."],
+  ["gov", "Governar", "Você é a realeza nesta demo: aperte K, escolha Governar o reino e mude o imposto do reino."],
 ];
 function simStart() {
   player.demoSim = { t: 0, job: false, talk: false, buy: false, eat: false, love: false, death: false, gov: false, over: false };
@@ -202,11 +202,17 @@ function simTick(dt) {
   // some nas telas cheias (carreiras, bolsa, loja...): ela tapava o título delas
   const show = (game.mode === "world" || game.mode === "choice" || game.mode === "cutscene") && !D.over;
   el.style.display = show ? "flex" : "none";
-  simJobGuide((show && game.mode === "world") || (game.mode === "ges" && !D.over));
+  simJobGuide((show && (game.mode === "world" || (game.mode === "choice" && !game.pieAnchor))) || (game.mode === "ges" && !D.over));
+  // Governar: conta quando o imposto do reino muda de verdade
+  if (D.taxStart === undefined) D.taxStart = player.royalTax || "normal";
+  if (!D.gov && (player.royalTax || "normal") !== D.taxStart) simMark("gov");
   // Amor: o Bot Cupido chega quando é a vez dele; o objetivo conta quando nasce o filho
   const nx = SIM_GOALS.find(([k]) => !D[k]);
   if (!D.over && nx && nx[0] === "love" && simTrainDone() && !player.relBot && typeof relBotStart === "function" && game.mode === "world" && !game.dialog) relBotStart();
   if (!D.love && player.relBot && player.kids && player.kids.length > (player.relBot.kids0 || 0)) simMark("love");
+  // amor feito: o Bot Cupido se despede (espera o nome do bebê e as falas terminarem)
+  if (D.love && player.relBot && game.mode === "world" && !game.dialog && !game.affection && typeof relBotStop === "function")
+    relBotStop("O Bot Cupido se despede: a parte de amor e família da demo acabou. O bebê fica na sua casa.");
   if (player.job && player.job.cargo > 0 && !D.over && typeof simJobDone === "function") simJobDone();
   if (game.mode === "title" || D.over) return;
   // o relógio só começa quando o jogador já escolheu a casa e leu as boas-vindas
@@ -312,11 +318,33 @@ function simLoveSteps() {
     title: "Amor e família",
     steps: [
       "O <b>Bot Cupido</b>, o personagem com o coração em cima, está do seu lado. Ele já é casado com você.",
-      "Chegue perto dele e aperte <kbd>E</kbd>. Escolha <b>Beijo apaixonado</b> (ou Beijo no rosto).",
+      "Chegue perto dele e aperte <kbd>E</kbd>. Escolha <b>Beijo apaixonado</b> (ou Beijo na testa) e veja a cena.",
       "Aperte <kbd>E</kbd> nele de novo e escolha <b>Ter um filho agora</b>. Depois é só dar um nome ao bebê.",
     ],
     cur: game.simKiss ? 2 : 1,
     foot: "No jogo completo, você conquista alguém de verdade: amizade, namoro, anel e casamento.",
+  };
+}
+/** "Governar": K abre os Reinos, depois Governar o reino e mudar o imposto (conta quando o imposto muda). */
+function simGovSteps() {
+  const D = player.demoSim;
+  if (!D || D.gov || player.job || !simTrainDone()) return null;
+  const nxt = SIM_GOALS.find(([k]) => !D[k]);
+  if (!nxt || nxt[0] !== "gov") return null;
+  const ops = (game.mode === "choice" && game.choice) || [];
+  const tem = (re) => ops.some((o) => re.test(o.t || ""));
+  const cur = tem(/^(Baixo|Normal|Alto|Muito|Isento|Zero)/i) || tem(/\(\d+%\)/) ? 2 : tem(/^Imposto do reino/) ? 2 : tem(/^Governar o reino/) ? 1 : 0;
+  return {
+    n: "Governar",
+    icon: "crown",
+    title: "Como governar o reino",
+    steps: [
+      "Aperte <kbd>K</kbd> para abrir os Reinos: quem governa cada um e se há guerra ou paz.",
+      "Escolha <b>Governar o reino</b>: é o seu menu de monarca (tesouro, exército, festas, corte).",
+      "Escolha <b>Imposto do reino</b> e mude: <b>baixo</b> agrada o povo, <b>alto</b> enche o tesouro.",
+    ],
+    cur,
+    foot: `Imposto agora: <b style="color:#f2c14e">${player.royalTax || "normal"}</b>. No jogo completo ainda tem regimes, eleições, golpes e guerra.`,
   };
 }
 /** "Morte": o Livro das Mortes (B) da demo mostra a cena e quem joga volta à vida. */
@@ -336,7 +364,7 @@ function simDeathSteps() {
 }
 function simJobGuide(on) {
   let el = byId("demoJobGuide");
-  const S = on && player.demoSim && !player.demoSim.over ? simJobSteps() || simEatSteps() || simLoveSteps() || simDeathSteps() : null;
+  const S = on && player.demoSim && !player.demoSim.over ? simJobSteps() || simEatSteps() || simLoveSteps() || simDeathSteps() || simGovSteps() : null;
   // o pão da barra de baixo pisca enquanto é a vez de comer
   document.querySelectorAll("#hotbar .demo-pulsa").forEach((b) => b.classList.remove("demo-pulsa"));
   if (S && S.eat && S.pulse >= 0) {
@@ -365,6 +393,16 @@ function simJobGuide(on) {
       : `<div style="margin-top:6px;font-size:12px;color:#cfc3e6">Na demo é só um teste: faça <b style="color:#f2c14e">uma vez</b> e pronto, sem turno inteiro.</div>`);
   if (el.dataset.h !== h) ((el.innerHTML = h), (el.dataset.h = h));
   el.style.display = "block";
+  // com um menu aberto no meio, o painel fica mais estreito para não cobrir as opções
+  el.style.width = game.mode === "choice" ? "200px" : "";
+  // governo: a opção da vez pisca em dourado
+  document.querySelectorAll("#choice .demo-pulsa").forEach((b) => b.classList.remove("demo-pulsa"));
+  if (S.n === "Governar" && game.mode === "choice") {
+    const alvo = S.cur === 1 ? /^Governar o reino/ : /^Imposto do reino/;
+    const i = (game.choice || []).findIndex((o) => alvo.test(o.t || ""));
+    const bt = i >= 0 && document.querySelectorAll("#choice button")[i];
+    if (bt && /Governar|Imposto/.test(bt.textContent)) bt.classList.add("demo-pulsa");
+  }
 }
 /** Para onde a seta dourada aponta na demo do Simulador (o próximo teste que falta). */
 let simBoard = null;
@@ -622,13 +660,7 @@ if (DEMO) {
       return pBase.apply(this, arguments);
     };
   }
-  if (typeof kingdomsMenu === "function") {
-    const kBase = kingdomsMenu;
-    kingdomsMenu = function () {
-      mark("gov");
-      return kBase.apply(this, arguments);
-    };
-  }
+  // (Governar conta quando o imposto muda: veja simTick)
   // sem sair de Cinzaluz: as saídas da vila não levam a outro reino
   if (typeof simTravel === "function") {
     const stBase = simTravel;
