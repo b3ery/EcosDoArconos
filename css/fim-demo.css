@@ -82,3 +82,9 @@
   #demoIntro .quadro{gap:1.4vmin;margin-bottom:10vmin}
 }
 #optb.demo-pulsa{animation:demoPulsa 1s ease-in-out infinite!important}
+/* texto da abertura sempre num quadro escuro: legível no céu da noite e no do amanhecer */
+#demoIntro .quadro{background:rgba(20,12,34,.88);border:.45vmin solid #f2c14e;border-radius:2.4vmin;box-shadow:0 0 0 .8vmin rgba(242,193,78,.15),0 2vmin 5vmin rgba(0,0,0,.45);padding:3.4vmin 4.4vmin}
+#demoIntro .selo,#demoIntro.dia .selo{color:#cdb8f0}
+#demoIntro .fala,#demoIntro.dia .fala{color:#f6eedc;text-shadow:none}
+#demoIntro .fala b{color:#ffd35a}
+#demoIntro .tecla{background:rgba(42,28,66,.95)}

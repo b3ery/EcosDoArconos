@@ -149,6 +149,8 @@ function demoQuiet() {
 }
 
 /* ===================== DEMO DO SIMULADOR (5 minutos) ===================== */
+// Dinheiro infinito nas duas demos: dá para comprar e testar tudo sem se preocupar.
+const DEMO_GOLD = 99999;
 const SIM_DEMO_S = 5 * 60;
 const simZoneOk = (z) => !z || /^(vila|casa|interior|alareal|calabouco|taverna-cima|banheiro|escola)$/.test(z);
 // [chave, nome curto, dica]. Em qualquer ordem; a seta aponta a próxima que falta.
@@ -169,7 +171,7 @@ function simStart() {
   // para mostrar o governo, quem joga a demo usa a coroa de Aurélia
   if (typeof throne === "function") throne().aurelia = true;
   if (typeof syncRulers === "function") syncRulers();
-  player.gold = Math.max(player.gold || 0, 500);
+  player.gold = DEMO_GOLD; // dinheiro infinito na demo (o relógio repõe)
   // a coroa é emprestada pela demo: não conta como golpe de estado
   player.ach = player.ach || {};
   player.ach.golpe = player.ach.golpe || player.day || 1;
@@ -517,6 +519,7 @@ if (DEMO) {
       player.tutDone = false;
       player.tutAsked = true;
       player.tutStep = 0;
+      player.gold = DEMO_GOLD;
       // na demo as seis runas e todos os feitiços já vêm liberados para testar
       player.runes = ORDER.slice();
       if (typeof SPELLS !== "undefined") player.spells = Object.keys(SPELLS);
@@ -556,6 +559,7 @@ if (DEMO) {
   const upBase = update;
   update = function (dt) {
     upBase(dt);
+    if (player && (player.demo || player.demoSim) && player.gold < DEMO_GOLD / 2) player.gold = DEMO_GOLD;
     if (player && player.demoSim && lifeMode()) {
       if (simZoneOk(player.zone)) lastOk = [player.zone, player.x, player.y];
       return simTick(dt);
@@ -672,7 +676,7 @@ function demoIntro(sim, onEnd) {
       ]
     : [
         { f: "Há trezentos anos, o mago <b>Vesper</b> aprisionou as seis runas. Desde então, o mundo esqueceu como cantar." },
-        { f: `Na Vila de Cinzaluz, <b>${nome}</b>, um aprendiz, ainda ouve o eco da magia perdida...`, runas: true },
+        { f: /^aprendiz$/i.test(nome) ? "Na Vila de Cinzaluz, um jovem aprendiz ainda ouve o eco da magia perdida..." : `Na Vila de Cinzaluz, um jovem aprendiz chamado <b>${nome}</b> ainda ouve o eco da magia perdida...`, runas: true },
         { f: "Nesta demo, você treina, explora Cinzaluz e o Bosque e liberta o primeiro Guardião, o <b>Ent</b>. As seis runas já estão com você.", runas: true },
         { f: "Antes de começar, um treino rápido. Estes são os controles:", teclas: true },
       ];
