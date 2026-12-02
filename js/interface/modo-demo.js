@@ -13,7 +13,7 @@
  *  - É só demonstração: sem visões, sonhos, lembranças nem cenas de tela cheia.
  *  - Termina com a tela "Final da demo" assim que o Ent é libertado: convite
  *    para continuar no jogo completo (itch.io) ou sair da demo.
- *  - DEMO DO SIMULADOR (5 minutos, só em Cinzaluz): quem joga ganha a coroa
+ *  - DEMO DO SIMULADOR (8 minutos, só em Cinzaluz): quem joga ganha a coroa
  *    de Aurélia e uma lista no alto da tela guia três coisas: um trabalho de
  *    verdade, conversar com um morador (menu em pizza) e governar o reino.
  *    O relógio corre só com o jogo andando; no fim, a tela "Fim da demo".
@@ -148,10 +148,10 @@ function demoQuiet() {
   };
 }
 
-/* ===================== DEMO DO SIMULADOR (5 minutos) ===================== */
+/* ===================== DEMO DO SIMULADOR (8 minutos) ===================== */
 // Dinheiro infinito nas duas demos: dá para comprar e testar tudo sem se preocupar.
 const DEMO_GOLD = 99999;
-const SIM_DEMO_S = 5 * 60;
+const SIM_DEMO_S = 8 * 60;
 const simZoneOk = (z) => !z || /^(vila|casa|interior|alareal|calabouco|taverna-cima|banheiro|escola)$/.test(z);
 // [chave, nome curto, dica]. Em qualquer ordem; a seta aponta a próxima que falta.
 const SIM_GOALS = [
@@ -159,10 +159,12 @@ const SIM_GOALS = [
   ["talk", "Conversar", "Chegue perto de um morador, aperte E e escolha uma ação no menu em pizza."],
   ["buy", "Comprar", "Fale com um vendedor do mercado e compre alguma coisa."],
   ["eat", "Comer", "Coma ou beba algo: teclas 1 a 9 na barra de baixo (ou I, inventário)."],
+  ["love", "Amor", "O Bot Cupido (o personagem com o coração em cima) está do seu lado: aperte E nele, dê um beijo e tenham um filho."],
+  ["death", "Morte", "Aperte B (Livro das Mortes) e escolha um jeito de morrer para ver a cena. Na demo você volta à vida logo depois."],
   ["gov", "Governar", matchMedia("(pointer:coarse)").matches ? "Você é a realeza nesta demo: toque em Menu, depois Governar o reino, e mude impostos, decretos ou o regime." : "Você é a realeza nesta demo: aperte K e mude impostos, decretos ou o regime."],
 ];
 function simStart() {
-  player.demoSim = { t: 0, job: false, talk: false, buy: false, eat: false, gov: false, over: false };
+  player.demoSim = { t: 0, job: false, talk: false, buy: false, eat: false, love: false, death: false, gov: false, over: false };
   player.tutAsked = true; // sem a pergunta "Primeira vez aqui?" no meio da demo
   player.tutDone = false; // o treino rápido da demo (andar, bolsa, missões, painel)
   player.tutStep = 0;
@@ -201,6 +203,10 @@ function simTick(dt) {
   const show = (game.mode === "world" || game.mode === "choice" || game.mode === "cutscene") && !D.over;
   el.style.display = show ? "flex" : "none";
   simJobGuide((show && game.mode === "world") || (game.mode === "ges" && !D.over));
+  // Amor: o Bot Cupido chega quando é a vez dele; o objetivo conta quando nasce o filho
+  const nx = SIM_GOALS.find(([k]) => !D[k]);
+  if (!D.over && nx && nx[0] === "love" && simTrainDone() && !player.relBot && typeof relBotStart === "function" && game.mode === "world" && !game.dialog) relBotStart();
+  if (!D.love && player.relBot && player.kids && player.kids.length > (player.relBot.kids0 || 0)) simMark("love");
   if (player.job && player.job.cargo > 0 && !D.over && typeof simJobDone === "function") simJobDone();
   if (game.mode === "title" || D.over) return;
   // o relógio só começa quando o jogador já escolheu a casa e leu as boas-vindas
@@ -294,9 +300,43 @@ function simEatSteps() {
     eat: true,
   };
 }
+/** "Amor": o Bot Cupido aparece do lado de quem joga; beijo e um filho. */
+function simLoveSteps() {
+  const D = player.demoSim;
+  if (!D || D.love || player.job || !simTrainDone()) return null;
+  const nxt = SIM_GOALS.find(([k]) => !D[k]);
+  if (!nxt || nxt[0] !== "love") return null;
+  return {
+    n: "Amor",
+    icon: "heart",
+    title: "Amor e família",
+    steps: [
+      "O <b>Bot Cupido</b>, o personagem com o coração em cima, está do seu lado. Ele já é casado com você.",
+      "Chegue perto dele e aperte <kbd>E</kbd>. Escolha <b>Beijo apaixonado</b> (ou Beijo no rosto).",
+      "Aperte <kbd>E</kbd> nele de novo e escolha <b>Ter um filho agora</b>. Depois é só dar um nome ao bebê.",
+    ],
+    cur: game.simKiss ? 2 : 1,
+    foot: "No jogo completo, você conquista alguém de verdade: amizade, namoro, anel e casamento.",
+  };
+}
+/** "Morte": o Livro das Mortes (B) da demo mostra a cena e quem joga volta à vida. */
+function simDeathSteps() {
+  const D = player.demoSim;
+  if (!D || D.death || player.job || !simTrainDone()) return null;
+  const nxt = SIM_GOALS.find(([k]) => !D[k]);
+  if (!nxt || nxt[0] !== "death") return null;
+  return {
+    n: "Morte",
+    icon: "skull",
+    title: "Como se morre em Cinzaluz",
+    steps: ["Aperte <kbd>B</kbd> para abrir o Livro das Mortes.", "Escolha um jeito de morrer e veja a cena (o cenário, o velório e o epitáfio).", "Na demo você volta à vida logo depois e continua jogando."],
+    cur: game.mode === "choice" ? 1 : 0,
+    foot: "No jogo completo são 30 jeitos de morrer, e a família continua com um herdeiro.",
+  };
+}
 function simJobGuide(on) {
   let el = byId("demoJobGuide");
-  const S = on && player.demoSim && !player.demoSim.over ? simJobSteps() || simEatSteps() : null;
+  const S = on && player.demoSim && !player.demoSim.over ? simJobSteps() || simEatSteps() || simLoveSteps() || simDeathSteps() : null;
   // o pão da barra de baixo pisca enquanto é a vez de comer
   document.querySelectorAll("#hotbar .demo-pulsa").forEach((b) => b.classList.remove("demo-pulsa"));
   if (S && S.eat && S.pulse >= 0) {
@@ -311,14 +351,16 @@ function simJobGuide(on) {
     document.body.appendChild(el);
   }
   const h =
-    `<div style="font-size:15px;color:#f2c14e;margin-bottom:6px">${typeof iconHTML === "function" ? iconHTML(S.icon, 16) : ""} ${S.eat ? "Como comer" : "Como trabalhar: " + S.n}</div>` +
+    `<div style="font-size:15px;color:#f2c14e;margin-bottom:6px">${typeof iconHTML === "function" ? iconHTML(S.icon, 16) : ""} ${S.title || (S.eat ? "Como comer" : "Como trabalhar: " + S.n)}</div>` +
     S.steps
       .map(
         (t, i) =>
           `<div style="display:flex;gap:6px;margin:4px 0;padding:4px 6px;border-radius:6px;${i === S.cur ? "background:rgba(242,193,78,.22);color:#fff" : i < S.cur ? "opacity:.5" : "opacity:.8"}"><b style="color:${i === S.cur ? "#f2c14e" : "#cfc3e6"}">${i < S.cur ? "✓" : i + 1}</b><span>${t}</span></div>`,
       )
       .join("") +
-    (S.eat
+    (S.foot
+      ? `<div style="margin-top:6px;font-size:12px;color:#cfc3e6">${S.foot}</div>`
+      : S.eat
       ? `<div style="margin-top:6px;font-size:12px;color:#cfc3e6">Comer e beber mantêm você de pé: com fome ou sede, a vida e a energia caem.</div>`
       : `<div style="margin-top:6px;font-size:12px;color:#cfc3e6">Na demo é só um teste: faça <b style="color:#f2c14e">uma vez</b> e pronto, sem turno inteiro.</div>`);
   if (el.dataset.h !== h) ((el.innerHTML = h), (el.dataset.h = h));
@@ -356,6 +398,7 @@ function simTarget() {
   }
   if (!D.talk) alvo.talk = near(npcs.filter((n) => !isShop(n)));
   if (!D.buy) alvo.buy = near(npcs.filter(isShop));
+  if (!D.love && game.relBot && game.relBot.zone === player.zone) alvo.love = { x: game.relBot.x, y: game.relBot.y };
   if (!D.gov) {
     const c = (Z.town.bld || []).find((b) => /^(castle|palacio|fortaleza)$/.test(b.style));
     if (c && c.door) alvo.gov = { x: c.door[0], y: c.y + c.h };
@@ -363,7 +406,7 @@ function simTarget() {
   // "Comer" é na barra de baixo: não tem lugar para apontar, pula para o próximo
   for (const [k] of SIM_GOALS) {
     if (D[k]) continue;
-    if (k === "eat") return null; // comer é na barra de baixo: o painel "Como comer" mostra onde
+    if (k === "eat" || k === "death") return null; // comer (barra de baixo) e morte (tecla B): o painel mostra como
     if (alvo[k]) return alvo[k];
   }
   return null;
@@ -383,7 +426,16 @@ function simMark(k) {
   const g = SIM_GOALS.find((q) => q[0] === k);
   const next = SIM_GOALS.find(([q]) => !D[q]);
   if (typeof playSound === "function") [659, 880].forEach((f, i) => setTimeout(() => playSound(f, 0.15, "triangle", 0.05), i * 110));
-  setTimeout(() => toast(`✓ ${g[1]}!${next ? " Agora: " + next[2] : " Você testou tudo! Explore à vontade até o fim do tempo."}`, 4600), 300);
+  setTimeout(() => toast(`✓ ${g[1]}!${next ? " Agora: " + next[2] : " Você testou tudo!"}`, 4600), 300);
+  // fez tudo: a demo acaba na hora e vai para a tela final (espera a cena ou a conversa da vez terminar)
+  if (!next) {
+    const fim = () => {
+      if (!player.demoSim || player.demoSim.over) return;
+      if (game.mode !== "world" || game.dialog || game.deathScene) return setTimeout(fim, 500);
+      simEnd();
+    };
+    setTimeout(fim, 2500);
+  }
 }
 function simEnd() {
   const D = player.demoSim;
@@ -394,7 +446,7 @@ function simEnd() {
   saveGame();
   const feitos = SIM_GOALS.filter(([k]) => D[k]).map((q) => q[1].toLowerCase());
   demoEndScreen(
-    `Os 5 minutos do Simulador de Vida acabaram${feitos.length ? `. Você testou: ${feitos.join(", ")}` : ""}. No jogo completo tem família, casamento, casas, 20 carreiras, eleições, guerra, 50 reinos e 10 países além-mar.`,
+    `${feitos.length === SIM_GOALS.length ? "Você testou tudo o que a demo do Simulador de Vida tem" : `Os 8 minutos do Simulador de Vida acabaram${feitos.length ? `. Você testou: ${feitos.join(", ")}` : ""}`}. No jogo completo tem família, casamento, casas, 20 carreiras, eleições, guerra, 50 reinos e 10 países além-mar.`,
   );
 }
 if (DEMO) {
@@ -508,6 +560,46 @@ if (DEMO) {
       return r;
     };
   }
+  // Amor: o beijo no Bot Cupido acende o próximo passo do painel
+  if (typeof doInteraction === "function") {
+    const diBase = doInteraction;
+    doInteraction = function (id, key) {
+      if (player && player.demoSim && /^beijo/.test(key)) game.simKiss = true;
+      return diBase.apply(this, arguments);
+    };
+  }
+  // Morte: na demo, o Livro das Mortes (B) deixa escolher uma morte para ver a cena; depois volta à vida
+  if (typeof openDeathBook === "function") {
+    const SIM_MORTES = ["raio", "afogamento", "urso", "engasgo", "frio", "velhice"];
+    const odBase = openDeathBook;
+    openDeathBook = function () {
+      if (!(player && player.demoSim && lifeMode() && !player.demoSim.over && typeof playerDies === "function")) return odBase.apply(this, arguments);
+      if (game.mode !== "world" || game.dialog) return;
+      choice(
+        "Livro das Mortes (demo)",
+        "No jogo completo são 30 jeitos de morrer. Escolha um para ver a cena: na demo você volta à vida logo depois.",
+        SIM_MORTES.filter((k) => DEATHS[k])
+          .map((k) => ({ t: `${DEATHS[k].n}: ${DEATHS[k].how.replace(/\{o\}/g, genderWord("o", "a", "e"))}`, icon: "skull", fn: () => simDeath(k) }))
+          .concat([{ t: "Fechar", fn: null }]), // até 7 opções: com mais, o jogo agrupa em categorias
+      );
+    };
+    // a tecla B guardou a função antiga: aponta para a nova
+    if (typeof WORLD_SHORTCUTS !== "undefined") WORLD_SHORTCUTS.b = () => openDeathBook();
+    function simDeath(k) {
+      mark("death");
+      const keep = { hp: player.hp, food: player.food, water: player.water, zone: player.zone, x: player.x, y: player.y };
+      playerDies(k, {
+        after: () => {
+          // de volta à vida, no mesmo lugar
+          Object.assign(player, { hp: Math.max(keep.hp, 1), food: Math.max(keep.food, 60), water: Math.max(keep.water, 60), sick: null, drunk: 0 });
+          if (player.zone !== keep.zone) ((player.zone = keep.zone), (player.x = keep.x), (player.y = keep.y), enterZone(false));
+          game.mode = "world";
+          saveGame();
+          say([["Demo", "E... de volta à vida! Na demo a morte é só para ver a cena. No jogo completo a história continua com um herdeiro da família, ou termina."]]);
+        },
+      });
+    }
+  }
   if (typeof openShop === "function") {
     const oBase = openShop;
     openShop = function () {
@@ -560,7 +652,7 @@ if (DEMO) {
     const life = byId("btnLife");
     if (life) {
       const t = life.querySelector("span:not(.mode-ic)");
-      if (t) t.textContent = "Demo de 5 minutos em Cinzaluz: um trabalho de verdade, as interações com os moradores e o governo do reino.";
+      if (t) t.textContent = "Demo de 8 minutos em Cinzaluz: trabalhar, conversar, comprar, comer, amor e família, a morte e o governo do reino.";
     }
     const sub = document.querySelector("#title .sub");
     if (sub && !byId("demoTag")) sub.insertAdjacentHTML("afterend", `<div id="demoTag" style="margin:6px auto;padding:4px 12px;border:2px solid #f2c14e;border-radius:8px;color:#f2c14e;font-weight:700;letter-spacing:.12em;width:max-content">DEMO · Prólogo e a primeira runa</div>`);
@@ -639,7 +731,7 @@ if (DEMO) {
 // com a história em poucas frases e um quadro com os controles. Depois, um
 // "Treino rápido" grande no alto da tela: andar, abrir a bolsa, ver as missões
 // e a Jornada (ou o painel do Simulador). Na demo do Simulador o relógio dos
-// 5 minutos só começa quando o treino acaba.
+// 8 minutos só começa quando o treino acaba.
 const DEMO_TOUCH = matchMedia("(pointer:coarse)").matches;
 const kb = (k, touch) => (DEMO_TOUCH ? `<b>${touch}</b>` : `<kbd>${k}</kbd>`);
 function demoTutSteps() {
@@ -662,7 +754,7 @@ function demoTutSteps() {
     bolsa,
     missoes,
     { t: "Olhe o painel no canto de cima: vida, ouro e as necessidades (fome, sede, energia, higiene e diversão). Se uma acabar, você passa mal.", done: () => game.tutT > 6, pulse: "hud" },
-    { t: "Treino feito! O relógio de 5 minutos começou. A lista no alto mostra o que testar, e a <b style='color:var(--gold)'>seta dourada</b> leva até lá.", done: () => game.tutT > 6, pulse: null },
+    { t: "Treino feito! O relógio de 8 minutos começou. A lista no alto mostra o que testar, e a <b style='color:var(--gold)'>seta dourada</b> leva até lá.", done: () => game.tutT > 6, pulse: null },
   ];
 }
 const demoTutOn = () => DEMO && player && (player.demo || player.demoSim) && !player.tutDone;
@@ -728,8 +820,8 @@ function demoIntro(sim, onEnd) {
   const cenas = sim
     ? [
         { f: "Amanhece em <b>Cinzaluz</b>, a capital do Reino de Aurélia. Os sinos tocam, o mercado abre, a fumaça sobe das chaminés.", dia: true },
-        { f: `Hoje, <b>${nome}</b>, a vida é sua: trabalhar, fazer amigos, comprar, comer... e, só nesta demo, usar a <b>coroa de Aurélia</b>.`, dia: true },
-        { f: "Você tem <b>5 minutos</b>. O relógio só começa depois de um treino rápido de 1 minuto.", dia: true, teclas: true },
+        { f: `Hoje, <b>${nome}</b>, a vida é sua: trabalhar, fazer amigos, comprar, comer, namorar, ter um filho, ver como se morre em Cinzaluz... e, só nesta demo, usar a <b>coroa de Aurélia</b>.`, dia: true },
+        { f: "Você tem <b>8 minutos</b>. O relógio só começa depois de um treino rápido de 1 minuto.", dia: true, teclas: true },
       ]
     : [
         { f: "Há trezentos anos, o mago <b>Vesper</b> aprisionou as seis runas. Desde então, o mundo esqueceu como cantar." },
