@@ -399,8 +399,8 @@ function simJobGuide(on) {
   // governo: a opção da vez pisca em dourado
   document.querySelectorAll("#choice .demo-pulsa").forEach((b) => b.classList.remove("demo-pulsa"));
   if (S.n === "Governar" && game.mode === "choice") {
-    // destaca "Governar o reino" no K e, dentro dele, as três opções
-    const alvo = S.cur === 1 ? /^Governar o reino/ : /^(Imposto do reino|Dar uma festa real|Banquete para o povo)/;
+    // destaca a opção da vez: a sala do trono na porta do castelo, "Governar o reino" no K e, dentro dele, as três opções
+    const alvo = /^(Imposto do reino|Dar uma festa real|Banquete para o povo|Governar o reino|Ir para a sala do trono)/;
     const bts = document.querySelectorAll("#choice button");
     (game.choice || []).forEach((o, i) => alvo.test(o.t || "") && bts[i] && bts[i].classList.add("demo-pulsa"));
   }
@@ -729,6 +729,9 @@ if (DEMO) {
   if (typeof choice === "function") {
     const chBase = choice;
     choice = function (title, text, opts) {
+      // porta do castelo: só a opção certa (a sala do trono)
+      if (player && player.demoSim && lifeMode() && Array.isArray(opts) && opts.some((o) => /^Ir para a sala do trono/.test(o.t || "")))
+        return chBase.call(this, title, "Na demo, o castelo leva direto à sala do trono.", opts.filter((o) => /^Ir para a sala do trono/.test(o.t || "")));
       // menu dos Reinos (K): sem "Política e governo", fica só "Governar o reino"
       if (player && player.demoSim && lifeMode() && Array.isArray(opts) && opts.some((o) => /^Política e governo/.test(o.t || "")))
         return chBase.call(this, title, text, opts.filter((o) => !/^Política e governo/.test(o.t || "")));

@@ -90,3 +90,6 @@
 #demoIntro .tecla{background:rgba(42,28,66,.95)}
 #hotbar .hb-slot.demo-pulsa{border:3px solid #ffd35a!important;box-shadow:0 0 0 3px rgba(255,211,90,.4),0 0 14px rgba(255,211,90,.8)!important;animation:demoPulsa 1s ease-in-out infinite!important}
 #choice button.demo-pulsa{outline:4px solid #ffd35a!important;outline-offset:2px;animation:none!important;box-shadow:0 0 14px rgba(255,211,90,.8)!important}
+/* opção da vez nos menus da demo: contorno dourado forte, brilhando */
+#choice button.demo-pulsa{outline:5px solid #ffc93a!important;outline-offset:3px;background:linear-gradient(#fff6d6,#ffe9a8)!important;animation:demoBrilho 1.1s ease-in-out infinite!important}
+@keyframes demoBrilho{0%,100%{box-shadow:0 0 6px 2px rgba(255,201,58,.6)}50%{box-shadow:0 0 22px 8px rgba(255,201,58,.95)}}
