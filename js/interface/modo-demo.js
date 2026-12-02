@@ -172,6 +172,9 @@ function simStart() {
   if (typeof throne === "function") throne().aurelia = true;
   if (typeof syncRulers === "function") syncRulers();
   player.gold = DEMO_GOLD; // dinheiro infinito na demo (o relógio repõe)
+  // fome e sede pela metade: comer e beber mostram o efeito na hora
+  player.food = Math.min(player.food ?? 100, 45);
+  player.water = Math.min(player.water ?? 100, 50);
   // a coroa é emprestada pela demo: não conta como golpe de estado
   player.ach = player.ach || {};
   player.ach.golpe = player.ach.golpe || player.day || 1;
@@ -266,9 +269,40 @@ function simJobSteps() {
   if (game.mode === "ges" && !p.tile) cur = steps.length - 1;
   return { n: p.n, icon: p.icon || "bag", steps, cur, j };
 }
+/** Os passos de "Comer", quando é a vez dele na lista (não tem lugar no mapa para a seta apontar). */
+function simEatSteps() {
+  const D = player.demoSim;
+  if (!D || D.eat || player.job || !simTrainDone()) return null;
+  const nxt = SIM_GOALS.find(([k]) => !D[k]);
+  if (!nxt || nxt[0] !== "eat") return null;
+  const H = typeof hotbar === "function" ? hotbar() : [];
+  const slot = (id) => H.findIndex((h) => h === id && itemCount(id) > 0);
+  const pao = slot("pao"),
+    agua = slot("agua");
+  const food = Math.round(player.food ?? 100);
+  return {
+    n: "Comer",
+    icon: "bread",
+    steps: [
+      `Olhe a fome no painel do canto de cima (a barrinha laranja): está em <b>${food}</b> de 100.`,
+      pao >= 0 ? `Na barra de baixo, o pão está no espaço <b>${pao + 1}</b>: aperte a tecla <kbd>${pao + 1}</kbd> ou clique nele.` : "Abra a bolsa (<kbd>I</kbd>), escolha uma comida e use <b>Comer</b>.",
+      `Pronto: a fome sobe na hora.${agua >= 0 ? ` A água (tecla <kbd>${agua + 1}</kbd>) faz o mesmo com a sede.` : ""}`,
+    ],
+    cur: 1, // o passo da vez é apertar a tecla do pão (o 1 é só para olhar)
+    pulse: pao,
+    j: { earned: 0 },
+    eat: true,
+  };
+}
 function simJobGuide(on) {
   let el = byId("demoJobGuide");
-  const S = on && player.demoSim && !player.demoSim.over ? simJobSteps() : null;
+  const S = on && player.demoSim && !player.demoSim.over ? simJobSteps() || simEatSteps() : null;
+  // o pão da barra de baixo pisca enquanto é a vez de comer
+  document.querySelectorAll("#hotbar .demo-pulsa").forEach((b) => b.classList.remove("demo-pulsa"));
+  if (S && S.eat && S.pulse >= 0) {
+    const b = document.querySelector(`#hotbar [data-hb="${S.pulse}"]`);
+    if (b) b.classList.add("demo-pulsa");
+  }
   if (!S) return el && (el.style.display = "none");
   if (!el) {
     el = document.createElement("div");
@@ -277,14 +311,16 @@ function simJobGuide(on) {
     document.body.appendChild(el);
   }
   const h =
-    `<div style="font-size:15px;color:#f2c14e;margin-bottom:6px">${typeof iconHTML === "function" ? iconHTML(S.icon, 16) : ""} Como trabalhar: ${S.n}</div>` +
+    `<div style="font-size:15px;color:#f2c14e;margin-bottom:6px">${typeof iconHTML === "function" ? iconHTML(S.icon, 16) : ""} ${S.eat ? "Como comer" : "Como trabalhar: " + S.n}</div>` +
     S.steps
       .map(
         (t, i) =>
           `<div style="display:flex;gap:6px;margin:4px 0;padding:4px 6px;border-radius:6px;${i === S.cur ? "background:rgba(242,193,78,.22);color:#fff" : i < S.cur ? "opacity:.5" : "opacity:.8"}"><b style="color:${i === S.cur ? "#f2c14e" : "#cfc3e6"}">${i < S.cur ? "✓" : i + 1}</b><span>${t}</span></div>`,
       )
       .join("") +
-    `<div style="margin-top:6px;font-size:12px;color:#cfc3e6">Na demo é só um teste: faça <b style="color:#f2c14e">uma vez</b> e pronto, sem turno inteiro.</div>`;
+    (S.eat
+      ? `<div style="margin-top:6px;font-size:12px;color:#cfc3e6">Comer e beber mantêm você de pé: com fome ou sede, a vida e a energia caem.</div>`
+      : `<div style="margin-top:6px;font-size:12px;color:#cfc3e6">Na demo é só um teste: faça <b style="color:#f2c14e">uma vez</b> e pronto, sem turno inteiro.</div>`);
   if (el.dataset.h !== h) ((el.innerHTML = h), (el.dataset.h = h));
   el.style.display = "block";
 }
@@ -325,7 +361,11 @@ function simTarget() {
     if (c && c.door) alvo.gov = { x: c.door[0], y: c.y + c.h };
   }
   // "Comer" é na barra de baixo: não tem lugar para apontar, pula para o próximo
-  for (const [k] of SIM_GOALS) if (!D[k] && alvo[k]) return alvo[k];
+  for (const [k] of SIM_GOALS) {
+    if (D[k]) continue;
+    if (k === "eat") return null; // comer é na barra de baixo: o painel "Como comer" mostra onde
+    if (alvo[k]) return alvo[k];
+  }
   return null;
 }
 if (DEMO && typeof trappedTarget === "function") {
@@ -421,8 +461,15 @@ if (DEMO) {
   if (typeof useItemEffect === "function") {
     const uBase = useItemEffect;
     useItemEffect = function (id) {
+      const f0 = Math.round(player.food ?? 0),
+        w0 = Math.round(player.water ?? 0);
       const r = uBase.apply(this, arguments);
-      if (ITEMS[id] && ["food", "cons"].includes(ITEMS[id].tipo)) mark("eat");
+      if (ITEMS[id] && ["food", "cons"].includes(ITEMS[id].tipo)) {
+        const f1 = Math.round(player.food ?? 0),
+          w1 = Math.round(player.water ?? 0);
+        if (player.demoSim && !player.demoSim.over && (f1 !== f0 || w1 !== w0)) setTimeout(() => toast(`${ITEMS[id].nome}: ${f1 !== f0 ? `fome ${f0} → ${f1}` : ""}${f1 !== f0 && w1 !== w0 ? " · " : ""}${w1 !== w0 ? `sede ${w0} → ${w1}` : ""}`, 3200), 900);
+        mark("eat");
+      }
       return r;
     };
   }
